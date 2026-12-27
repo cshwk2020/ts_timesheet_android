@@ -1,21 +1,30 @@
 package com.codingmama.draftworkspace.calendar
 
 import androidx.lifecycle.*
+import com.codingmama.draftworkspace.app.AppUiEvent
+import com.codingmama.draftworkspace.app.error.AppBannerError
+import com.codingmama.draftworkspace.app.error.AppErrorSource
 import com.codingmama.draftworkspace.tasks.*
-import com.codingmama.draftworkspace.types.SessionDateKey
+import com.codingmama.draftworkspace.common.SessionDateKey
 import com.codingmama.draftworkspace.utils.checkTaskOverlap
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.time.*
 import java.util.UUID
 
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class CalendarViewModel(
     private val taskTypeRepository: RoomTaskTypeRepository? = null,
     private val taskDao: TaskDao? = null,
-    private val zoneId: ZoneId = ZoneId.systemDefault()
+    private val zoneId: ZoneId = ZoneId.systemDefault(),
+    private val onAppEvent: ((AppUiEvent) -> Unit)? = null
 ) : ViewModel() {
+
+    sealed interface SaveTaskResult {
+        data object Success : SaveTaskResult
+        data class Conflict(val message: String) : SaveTaskResult
+        data class Error(val message: String) : SaveTaskResult
+    }
 
     private val _uiState = MutableStateFlow(CalendarUiState())
     val uiState: StateFlow<CalendarUiState> = _uiState.asStateFlow()
@@ -30,6 +39,9 @@ class CalendarViewModel(
 
     private var typesJob: Job? = null
     private var tasksJob: Job? = null
+
+    private val _saveResults = MutableSharedFlow<SaveTaskResult>(extraBufferCapacity = 1)
+    val saveResults: SharedFlow<SaveTaskResult> = _saveResults.asSharedFlow()
 
     init {
         val dao = taskDao
@@ -48,10 +60,13 @@ class CalendarViewModel(
                             )
                         }
                     }
-                    .catch { emit(emptyList()) }
+                    .catch { e ->
+                        reportCalendarError("calendar_observe_tasks", e.message ?: "Failed to load tasks")
+                        emit(emptyList())
+                    }
                     .collect { entities ->
                         val key = sessionKey.value
-                        val items = entities.map { it.toTaskItem() } // match your TaskEntity -> TaskItem mapper
+                        val items = entities.map { it.toTaskItem() }
                         _uiState.update { state ->
                             if (state.userId == key.userId && state.sessionEpoch == key.sessionEpoch) {
                                 state.copy(tasks = items)
@@ -94,7 +109,10 @@ class CalendarViewModel(
         typesJob?.cancel()
         typesJob = viewModelScope.launch {
             repo.observeTaskTypes(userId = userId, includeDeleted = true)
-                .catch { emit(emptyList()) }
+                .catch { e ->
+                    reportCalendarError("calendar_observe_types", e.message ?: "Failed to load task types")
+                    emit(emptyList())
+                }
                 .collect { types ->
                     _uiState.update { state ->
                         if (state.userId == userId && state.sessionEpoch == sessionEpoch) {
@@ -109,16 +127,13 @@ class CalendarViewModel(
 
     fun onEvent(event: CalendarUiEvent) {
         when (event) {
-
             is CalendarUiEvent.SelectDate -> {
                 selectDate(event.date)
-                _uiState.update { it.copy(selectedDate = event.date) } // if CalendarUiState has selectedDate
+                _uiState.update { it.copy(selectedDate = event.date) }
             }
 
             is CalendarUiEvent.SelectMode ->
                 _uiState.update { it.copy(selectedMode = event.mode) }
-
-
 
             is CalendarUiEvent.SaveTask -> {
                 val dao = taskDao
@@ -137,38 +152,43 @@ class CalendarViewModel(
                     editingTaskId = if (isEditing) taskToSave.id else null,
                     zoneId = zoneId
                 )
+
                 if (overlap.hasOverlap) {
                     val conflictDetails = overlap.conflictingTask?.taskDetails?.takeIf { it.isNotBlank() }
                         ?: "another task"
+                    val message = "Time slot overlaps with $conflictDetails"
                     _uiState.update {
                         it.copy(
-                            conflictError = "Time slot overlaps with $conflictDetails",
+                            conflictError = message,
                             isSavingTask = false
                         )
                     }
+                    _saveResults.tryEmit(SaveTaskResult.Conflict(message))
                     return
                 }
 
                 if (dao == null || userId.isBlank()) {
                     _uiState.update { it.copy(conflictError = null, isSavingTask = false) }
                     upsertTaskInState(taskToSave)
+                    _saveResults.tryEmit(SaveTaskResult.Success)
                     return
                 }
 
                 viewModelScope.launch {
                     _uiState.update { it.copy(isSavingTask = true, conflictError = null) }
+                    onAppEvent?.invoke(AppUiEvent.ClearErrorBySource(AppErrorSource.CALENDAR))
                     try {
                         dao.upsertTask(taskToSave.toEntity(userId = userId))
+                        _saveResults.tryEmit(SaveTaskResult.Success)
                     } catch (e: Exception) {
-                        _uiState.update {
-                            it.copy(conflictError = e.message ?: "Failed to save task")
-                        }
+                        val message = e.message ?: "Failed to save task"
+                        reportCalendarError("calendar_save_task", message)
+                        _saveResults.tryEmit(SaveTaskResult.Error(message))
                     } finally {
                         _uiState.update { it.copy(isSavingTask = false) }
                     }
                 }
             }
-
 
             is CalendarUiEvent.DeleteTask -> {
                 val dao = taskDao
@@ -182,6 +202,7 @@ class CalendarViewModel(
 
                 viewModelScope.launch {
                     _uiState.update { it.copy(isSavingTask = true, conflictError = null) }
+                    onAppEvent?.invoke(AppUiEvent.ClearErrorBySource(AppErrorSource.CALENDAR))
                     try {
                         dao.softDeleteTask(
                             userId = userId,
@@ -189,13 +210,15 @@ class CalendarViewModel(
                             deletedAt = System.currentTimeMillis()
                         )
                     } catch (e: Exception) {
-                        _uiState.update {
-                            it.copy(conflictError = e.message ?: "Failed to delete task")
-                        }
+                        reportCalendarError("calendar_delete_task", e.message ?: "Failed to delete task")
                     } finally {
                         _uiState.update { it.copy(isSavingTask = false) }
                     }
                 }
+            }
+
+            CalendarUiEvent.ClearConflictError -> {
+                _uiState.update { it.copy(conflictError = null) }
             }
 
             CalendarUiEvent.OpenTaskTypes,
@@ -205,7 +228,19 @@ class CalendarViewModel(
         }
     }
 
-    private fun upsertTaskInState(saved: TaskItem) { // match your CalendarUiState.tasks element type
+    private fun reportCalendarError(id: String, message: String) {
+        onAppEvent?.invoke(
+            AppUiEvent.ReportError(
+                AppBannerError(
+                    id = id,
+                    source = AppErrorSource.CALENDAR,
+                    message = message
+                )
+            )
+        )
+    }
+
+    private fun upsertTaskInState(saved: TaskItem) {
         _uiState.update { state ->
             val updated = state.tasks.filterNot { it.id == saved.id } + saved
             state.copy(tasks = updated)
@@ -216,6 +251,7 @@ class CalendarViewModel(
         TaskTypeOption(
             id = id,
             name = name,
+            colorHex = color,          // 👈 pass the color string through
             isArchived = deletedAt != null
         )
 

@@ -12,6 +12,11 @@ interface TaskDao {
 
     // ---- Task types ----
 
+
+    @Query("SELECT * FROM task_types WHERE id = :id LIMIT 1")
+    suspend fun getTaskTypeById(id: String): TaskTypeEntity?
+
+
     @Query(
         """
         SELECT * FROM task_types

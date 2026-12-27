@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.codingmama.draftworkspace.calendar.parseHexColorArgbOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,7 +64,7 @@ fun TaskTypesScreen(
         ) {
             items(state.types, key = { it.id }) { item ->
 
-                val swatchColor = parseHexColorOrNull(item.color)?.let(::Color)
+                val swatchColor = parseHexColorArgbOrNull(item.color)?.let(::Color)
                     ?: MaterialTheme.colorScheme.primary
 
                 ListItem(

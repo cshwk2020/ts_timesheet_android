@@ -1,6 +1,8 @@
 package com.codingmama.draftworkspace.calendar
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -9,7 +11,7 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
-import com.codingmama.draftworkspace.types.CalendarMode
+import com.codingmama.draftworkspace.common.CalendarMode
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -38,73 +40,81 @@ fun CalendarShellScreen(
         drawerContent = {
             ModalDrawerSheet(
                 drawerContainerColor = Color(0xFFFFFFFF),
-                drawerContentColor = Color(0xFF2B1E19)
+                drawerContentColor = Color(0xFF2B1E19),
+                windowInsets = WindowInsets.safeDrawing
             ) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
-                    Text(
-                        text = "Timesheet",
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "User: ${uiState.userId}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "Session epoch: ${uiState.sessionEpoch}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    TextButton(onClick = {
-                        scope.launch { drawerState.close() }
-                        onEvent(CalendarUiEvent.Logout)
-                    }) {
-                        Icon(
-                            imageVector = Icons.Outlined.RestartAlt,
-                            contentDescription = null
+                Column(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 16.dp)
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
+                        Text(
+                            text = "Timesheet",
+                            style = MaterialTheme.typography.titleLarge
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Reset to default user")
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "User: ${uiState.userId}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Session epoch: ${uiState.sessionEpoch}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        TextButton(onClick = {
+                            scope.launch { drawerState.close() }
+                            onEvent(CalendarUiEvent.Logout)
+                        }) {
+                            Icon(
+                                imageVector = Icons.Outlined.RestartAlt,
+                                contentDescription = null
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Reset to default user")
+                        }
                     }
-                }
 
-                HorizontalDivider(color = Color(0xFFE5DFD9))
-                Spacer(modifier = Modifier.height(8.dp))
+                    HorizontalDivider(color = Color(0xFFE5DFD9))
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                CalendarMode.entries.forEach { mode ->
-                    NavigationDrawerItem(
-                        label = { Text(mode.label()) },
-                        selected = mode == uiState.selectedMode,
-                        icon = { Icon(imageVector = mode.icon(), contentDescription = null) },
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            onEvent(CalendarUiEvent.SelectMode(mode))
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp)
+                    CalendarMode.entries.forEach { mode ->
+                        NavigationDrawerItem(
+                            label = { Text(mode.label()) },
+                            selected = mode == uiState.selectedMode,
+                            icon = { Icon(imageVector = mode.icon(), contentDescription = null) },
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                onEvent(CalendarUiEvent.SelectMode(mode))
+                            },
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        )
+                    }
+
+                    HorizontalDivider(
+                        modifier = Modifier.padding(vertical = 8.dp),
+                        color = Color(0xFFE5DFD9)
                     )
-                }
 
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 8.dp),
-                    color = Color(0xFFE5DFD9)
-                )
-
-                CalendarDrawerRoute.entries.forEach { route ->
-                    NavigationDrawerItem(
-                        label = { Text(route.label) },
-                        selected = false,
-                        icon = { Icon(imageVector = route.icon, contentDescription = null) },
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            when (route) {
-                                CalendarDrawerRoute.TASK_TYPES -> onEvent(CalendarUiEvent.OpenTaskTypes)
-                                CalendarDrawerRoute.SETTINGS -> onEvent(CalendarUiEvent.OpenSettings)
-                            }
-                        },
-                        modifier = Modifier.padding(horizontal = 12.dp)
-                    )
+                    CalendarDrawerRoute.entries.forEach { route ->
+                        NavigationDrawerItem(
+                            label = { Text(route.label) },
+                            selected = false,
+                            icon = { Icon(imageVector = route.icon, contentDescription = null) },
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                when (route) {
+                                    CalendarDrawerRoute.TASK_TYPES -> onEvent(CalendarUiEvent.OpenTaskTypes)
+                                    CalendarDrawerRoute.SETTINGS -> onEvent(CalendarUiEvent.OpenSettings)
+                                }
+                            },
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        )
+                    }
                 }
             }
         }
@@ -213,20 +223,6 @@ fun CalendarShellScreen(
                     }
 
                     HorizontalDivider(color = Color(0xFFE5DFD9))
-                }
-
-                uiState.conflictError?.let { errorText ->
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = errorText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
                 }
 
                 Box(

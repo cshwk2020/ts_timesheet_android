@@ -14,6 +14,7 @@ fun CalendarRoute(
     viewModel: CalendarViewModel,
     onAppEvent: (AppUiEvent) -> Unit,
     modifier: Modifier = Modifier,
+    errorBanner: (@Composable () -> Unit)? = null,
     content: (@Composable (CalendarUiState, (CalendarUiEvent) -> Unit, Modifier) -> Unit)? = null
 ) {
     LaunchedEffect(userId, sessionEpoch) {

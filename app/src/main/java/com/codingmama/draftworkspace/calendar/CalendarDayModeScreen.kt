@@ -1,25 +1,26 @@
 package com.codingmama.draftworkspace.calendar
 
-import androidx.compose.foundation.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.*
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.codingmama.draftworkspace.tasks.*
-import java.time.*
-
-private val DayGridHours: List<Int> = (0..23).toList()
-
-private val GridLineColor = Color(0xFFC8BEB3)
-private val RailBackgroundColor = Color(0xFFE7E0D7)
-private val SlotBackgroundColor = Color(0xFFF6F2EC)
-private val RailInkColor = Color(0xFF2B1D12)
-private val PlaceholderInkColor = Color(0xFF8C7E73)
+import com.codingmama.draftworkspace.common.*
+import com.codingmama.draftworkspace.tasks.TaskItem
+import com.codingmama.draftworkspace.tasks.TaskStatus
+import com.codingmama.draftworkspace.tasks.TaskTypeOption
+import java.time.LocalDate
+import java.time.ZoneId
 
 @Composable
 fun CalendarDayModeScreen(
@@ -27,12 +28,26 @@ fun CalendarDayModeScreen(
     onEvent: (CalendarUiEvent) -> Unit,
     modifier: Modifier = Modifier,
     selectedDate: LocalDate = LocalDate.now(),
-    taskTypesById: Map<String, TaskTypeOption> = emptyMap(),
+    taskTypesById: Map<String, TaskTypeOption>? = null,
     onOpenSlotEditor: ((date: LocalDate, hour: Int) -> Unit)? = null,
     onOpenTaskEditor: ((TaskItem) -> Unit)? = null,
     zoneId: ZoneId = ZoneId.systemDefault()
 ) {
     val tasks: List<TaskItem> = uiState.tasks
+
+    val resolvedTaskTypesById: Map<String, TaskTypeOption> =
+        remember(taskTypesById, uiState.taskTypes) {
+            val fromState = uiState.taskTypes
+                .filter { it.id.isNotBlank() }
+                .associateBy { it.id.trim() }
+
+            val fromProp = taskTypesById
+                ?.filterKeys { it.isNotBlank() }
+                ?.mapKeys { it.key.trim() }
+                .orEmpty()
+
+            if (fromProp.isNotEmpty()) fromState + fromProp else fromState
+        }
 
     val dayTasks = remember(tasks, selectedDate, zoneId) {
         val dayStartMs = selectedDate.atStartOfDay(zoneId).toInstant().toEpochMilli()
@@ -76,7 +91,9 @@ fun CalendarDayModeScreen(
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min)
                     .heightIn(min = 50.dp)
-                    .drawBehind {
+                    .drawWithContent {
+                        drawContent()
+
                         val stroke = 1.dp.toPx()
                         val railWidthPx = 116.dp.toPx()
                         drawLine(
@@ -128,9 +145,15 @@ fun CalendarDayModeScreen(
                             .coerceAtLeast(0L)
                             .toInt()
 
+                        val lookupKey = task.taskTypeId?.trim().orEmpty()
+                        val matchedTaskType = resolvedTaskTypesById[lookupKey]
+                            ?: resolvedTaskTypesById.entries.firstOrNull {
+                                it.key.equals(lookupKey, ignoreCase = true)
+                            }?.value
+
                         CalendarDayTaskCell(
                             task = task,
-                            taskType = taskTypesById[task.taskTypeId],
+                            taskType = matchedTaskType,
                             overlapMinutes = overlapMinutes,
                             onClick = {
                                 if (onOpenTaskEditor != null) {

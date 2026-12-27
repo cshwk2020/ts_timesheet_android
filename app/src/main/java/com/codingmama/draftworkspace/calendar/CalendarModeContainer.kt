@@ -1,33 +1,57 @@
 package com.codingmama.draftworkspace.calendar
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.unit.dp
-import com.codingmama.draftworkspace.tasks.DayUiEvent
-import com.codingmama.draftworkspace.tasks.TaskItem
-import com.codingmama.draftworkspace.tasks.TaskSheetDraft
-import com.codingmama.draftworkspace.tasks.TaskStatus
-import com.codingmama.draftworkspace.types.CalendarMode
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
+import com.codingmama.draftworkspace.app.AppUiEvent
+import com.codingmama.draftworkspace.app.error.*
+import com.codingmama.draftworkspace.tasks.*
+import com.codingmama.draftworkspace.common.CalendarMode
+import java.time.*
+
+
+private val TaskSheetDraftSaver: Saver<TaskSheetDraft?, Any> = Saver(
+    save = { draft ->
+        if (draft == null) {
+            null
+        } else {
+            listOf(
+                draft.editingTaskId,
+                draft.startTimestampMs,
+                draft.endTimestampMs,
+                draft.taskTypeId,
+                draft.isDone,
+                draft.difficultyLevel,
+                draft.details
+            )
+        }
+    },
+    restore = { raw ->
+        val list = raw as? List<*> ?: return@Saver null
+        if (list.size < 7) return@Saver null
+        TaskSheetDraft(
+            editingTaskId = list[0] as? String,
+            startTimestampMs = (list[1] as? Long) ?: 0L,
+            endTimestampMs = (list[2] as? Long) ?: 0L,
+            taskTypeId = (list[3] as? String).orEmpty(),
+            isDone = (list[4] as? Boolean) ?: false,
+            difficultyLevel = (list[5] as? Double) ?: 0.0,
+            details = (list[6] as? String).orEmpty()
+        )
+    }
+)
 
 @Composable
 fun CalendarModeContainer(
     uiState: CalendarUiState,
     onEvent: (CalendarUiEvent) -> Unit,
+    onAppEvent: (AppUiEvent) -> Unit,
+    viewModel: CalendarViewModel? = null,
     modifier: Modifier = Modifier
 ) {
     val zoneId = ZoneId.systemDefault()
@@ -40,7 +64,39 @@ fun CalendarModeContainer(
         uiState.taskTypes.associateBy { it.id }
     }
 
-    var sheetDraft by remember { mutableStateOf<TaskSheetDraft?>(null) }
+    var sheetDraft by rememberSaveable(stateSaver = TaskSheetDraftSaver) {
+        mutableStateOf<TaskSheetDraft?>(null)
+    }
+
+    fun closeTaskForm() {
+        sheetDraft = null
+    }
+
+    // Authoritative outcome path when CalendarViewModel is passed in.
+    if (viewModel != null) {
+        LaunchedEffect(viewModel) {
+            viewModel.saveResults.collect { result ->
+                when (result) {
+                    CalendarViewModel.SaveTaskResult.Success -> closeTaskForm()
+                    is CalendarViewModel.SaveTaskResult.Conflict,
+                    is CalendarViewModel.SaveTaskResult.Error -> Unit
+                }
+            }
+        }
+    }
+
+    // Fallback path if CalendarModeContainer is ever invoked without viewModel.
+    var pendingSaveTaskId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(viewModel, uiState.isSavingTask, uiState.conflictError, pendingSaveTaskId) {
+        if (viewModel != null) return@LaunchedEffect
+        if (pendingSaveTaskId == null) return@LaunchedEffect
+        if (!uiState.isSavingTask) {
+            if (uiState.conflictError == null) {
+                closeTaskForm()
+            }
+            pendingSaveTaskId = null
+        }
+    }
 
     fun openForSlot(date: LocalDate, hour: Int) {
         val h = hour.coerceIn(0, 23)
@@ -67,7 +123,7 @@ fun CalendarModeContainer(
             endTimestampMs = task.toTimestampMs,
             taskTypeId = task.taskTypeId,
             isDone = task.status == TaskStatus.DONE,
-            difficultyLevel = task.difficultyLevel ,
+            difficultyLevel = task.difficultyLevel,
             details = task.taskDetails
         )
     }
@@ -109,40 +165,54 @@ fun CalendarModeContainer(
         TaskEditorBottomSheet(
             draft = activeDraft,
             taskTypes = uiState.taskTypes,
-            conflictError = uiState.conflictError,
             isSaving = uiState.isSavingTask,
-
+            conflictError = uiState.conflictError,
             onEvent = { dayEvent ->
                 when (dayEvent) {
-                    DayUiEvent.DismissTaskSheet -> sheetDraft = null
-                    is DayUiEvent.UpdateTaskDraft -> sheetDraft = dayEvent.draft
+                    DayUiEvent.DismissTaskSheet -> {
+                        closeTaskForm()
+                        onAppEvent(AppUiEvent.ClearErrorBySource(AppErrorSource.CALENDAR))
+                    }
+
+                    is DayUiEvent.UpdateTaskDraft -> {
+                        sheetDraft = dayEvent.draft
+                        if (uiState.conflictError != null) {
+                            onEvent(CalendarUiEvent.ClearConflictError)
+                        }
+                    }
+
                     is DayUiEvent.RequestDeleteTask -> {
                         onEvent(CalendarUiEvent.DeleteTask(dayEvent.taskId))
-                        sheetDraft = null
+                        closeTaskForm()
                     }
+
                     DayUiEvent.ConfirmDeleteTask,
-                    DayUiEvent.DismissDeleteDialog,
-                    DayUiEvent.ClearConflictError -> Unit
+                    DayUiEvent.DismissDeleteDialog -> Unit
+
+                    DayUiEvent.ClearConflictError -> {
+                        onEvent(CalendarUiEvent.ClearConflictError)
+                    }
+
                     is DayUiEvent.OpenAddTaskSheet -> {
                         openForSlot(selectedDate, dayEvent.hour)
                     }
+
                     is DayUiEvent.OpenEditTaskSheet -> {
-                        // Check DayUiEvent.kt for the exact property name (often `taskId` or `id`):
-                        // val target = uiState.tasks.firstOrNull { it.id == dayEvent.taskId }
-                        // if (target != null) openForTask(target)
                         sheetDraft = activeDraft
                     }
+
                     is DayUiEvent.ToggleTaskStatus -> {
                         val target = uiState.tasks.firstOrNull { it.id == dayEvent.taskId }
                         if (target != null) {
-                            val nextStatus = if (target.status == com.codingmama.draftworkspace.tasks.TaskStatus.DONE) {
-                                com.codingmama.draftworkspace.tasks.TaskStatus.PLANNED
+                            val nextStatus = if (target.status == TaskStatus.DONE) {
+                                TaskStatus.PLANNED
                             } else {
-                                com.codingmama.draftworkspace.tasks.TaskStatus.DONE
+                                TaskStatus.DONE
                             }
                             onEvent(CalendarUiEvent.SaveTask(target.copy(status = nextStatus)))
                         }
                     }
+
                     DayUiEvent.SubmitTaskDraft -> {
                         val existing = uiState.tasks.firstOrNull { it.id == activeDraft.editingTaskId }
                         val item = (existing ?: TaskItem(
@@ -151,7 +221,7 @@ fun CalendarModeContainer(
                             taskTypeId = activeDraft.taskTypeId,
                             fromTimestampMs = activeDraft.startTimestampMs,
                             toTimestampMs = activeDraft.endTimestampMs,
-                            status = com.codingmama.draftworkspace.tasks.TaskStatus.PLANNED,
+                            status = TaskStatus.PLANNED,
                             difficultyLevel = 0.0
                         )).copy(
                             taskDetails = activeDraft.details.trim(),
@@ -159,17 +229,19 @@ fun CalendarModeContainer(
                             fromTimestampMs = activeDraft.startTimestampMs,
                             toTimestampMs = activeDraft.endTimestampMs,
                             status = if (activeDraft.isDone) {
-                                com.codingmama.draftworkspace.tasks.TaskStatus.DONE
+                                TaskStatus.DONE
                             } else {
-                                com.codingmama.draftworkspace.tasks.TaskStatus.PLANNED
+                                TaskStatus.PLANNED
                             },
                             difficultyLevel = activeDraft.difficultyLevel
                         )
+
+                        pendingSaveTaskId = item.id.ifBlank { "__new__" }
                         onEvent(CalendarUiEvent.SaveTask(item))
-                        sheetDraft = null
                     }
                 }
             }
         )
     }
 }
+

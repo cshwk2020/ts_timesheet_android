@@ -1,4 +1,9 @@
 package com.codingmama.draftworkspace.app.error
 
-class AppBannerError {
-}
+
+data class AppBannerError(
+    val id: String,
+    val source: AppErrorSource,
+    val message: String,
+    val isDismissible: Boolean = true
+)

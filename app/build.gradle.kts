@@ -66,7 +66,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
+    implementation(libs.androidx.room.ktx)
     implementation(libs.androidx.ui)
+    implementation(libs.androidx.ui.graphics)
 
 
     // Coroutines & SAF Storage

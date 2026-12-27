@@ -1,4 +1,4 @@
-package com.codingmama.draftworkspace.types
+package com.codingmama.draftworkspace.common
 
 import java.time.LocalDate
 

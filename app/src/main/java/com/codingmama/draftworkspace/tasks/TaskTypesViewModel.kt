@@ -4,6 +4,7 @@ import androidx.lifecycle.*
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import com.codingmama.draftworkspace.calendar.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TaskTypesViewModel(
@@ -66,7 +67,7 @@ class TaskTypesViewModel(
             editing = type,
             isCreating = false,
             name = type.name,
-            colorHex = parseHexColorOrNull(type.color) ?: TaskTypePalette.first()
+            colorHex = parseHexColorArgbOrNull(type.color) ?: TaskTypePalette.first()
         )
     }
 

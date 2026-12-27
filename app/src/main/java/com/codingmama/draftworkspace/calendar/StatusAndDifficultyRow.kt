@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.*
 import androidx.compose.ui.unit.dp
+import com.codingmama.draftworkspace.common.StarGoldColor
 
 @Composable
 fun StatusAndDifficultyRow(
@@ -55,8 +56,10 @@ fun StatusAndDifficultyRow(
                             difficultyLevel >= halfValue -> Icons.Outlined.StarHalf
                             else -> Icons.Outlined.StarBorder
                         },
-                        contentDescription = "Difficulty $star"
+                        contentDescription = "Difficulty $star",
+                        tint = if (difficultyLevel >= halfValue) StarGoldColor else MaterialTheme.colorScheme.outlineVariant
                     )
+
                 }
             }
         }

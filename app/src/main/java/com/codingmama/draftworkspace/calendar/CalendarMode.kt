@@ -6,7 +6,7 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.ViewWeek
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.codingmama.draftworkspace.types.CalendarMode
+import com.codingmama.draftworkspace.common.CalendarMode
 
 
 fun CalendarMode.label(): String = when (this) {

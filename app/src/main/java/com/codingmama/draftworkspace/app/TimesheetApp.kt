@@ -15,7 +15,7 @@ import com.codingmama.draftworkspace.auth.SessionViewModel
 import com.codingmama.draftworkspace.calendar.*
 import com.codingmama.draftworkspace.db.*
 import com.codingmama.draftworkspace.tasks.*
- 
+
 @Composable
 fun TimesheetApp(
     db: TimesheetDatabase,
@@ -26,15 +26,19 @@ fun TimesheetApp(
     val session by sessionViewModel.session.collectAsStateWithLifecycle()
     var activeScreen by rememberSaveable { mutableStateOf(AppScreen.CALENDAR) }
     var bannerErrors by remember {
-        mutableStateOf<Map<AppErrorSource,AppBannerError>>(emptyMap())
+        mutableStateOf<Map<AppErrorSource, AppBannerError>>(emptyMap())
     }
 
+    LaunchedEffect(session.userId, session.sessionEpoch) {
+        bannerErrors = bannerErrors - AppErrorSource.CALENDAR - AppErrorSource.TASK_TYPES
+    }
 
     val appUiState = AppUiState(
         userId = session.userId,
         sessionEpoch = session.sessionEpoch.toLong(),
         activeScreen = activeScreen,
-        isOverlayOpen = activeScreen == AppScreen.TASK_TYPES || activeScreen == AppScreen.SETTINGS
+        isOverlayOpen = activeScreen == AppScreen.TASK_TYPES || activeScreen == AppScreen.SETTINGS,
+        bannerErrors = bannerErrors
     )
 
     val onAppEvent: (AppUiEvent) -> Unit = { event ->
@@ -45,87 +49,119 @@ fun TimesheetApp(
             AppUiEvent.OpenAuthLogon -> activeScreen = AppScreen.AUTH_LOGON
             AppUiEvent.LogoutToDefaultUser -> {
                 sessionViewModel.logoutToDefaultUser()
+                bannerErrors = emptyMap()
                 activeScreen = AppScreen.CALENDAR
             }
             is AppUiEvent.Authenticated -> {
-                // Bump sessionEpoch in SessionViewModel as needed, then return to calendar
+                bannerErrors = bannerErrors - AppErrorSource.AUTH
                 activeScreen = AppScreen.CALENDAR
+            }
+            is AppUiEvent.ReportError -> {
+                bannerErrors = bannerErrors + (event.error.source to event.error)
+            }
+            is AppUiEvent.ClearErrorBySource -> {
+                bannerErrors = bannerErrors - event.source
+            }
+            is AppUiEvent.ClearErrorById -> {
+                bannerErrors = bannerErrors.filterValues { it.id != event.id }
             }
         }
     }
 
     if (appUiState.activeScreen == AppScreen.AUTH_LOGON) {
         BackHandler { onAppEvent(AppUiEvent.OpenCalendar) }
-        // AuthRoute(authViewModel = authViewModel, onEvent = onAppEvent)
+        // AuthRoute(authViewModel = authViewModel, onAppEvent = onAppEvent)
         return
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
-        val calendarRepository = remember(db) {
-            RoomTaskTypeRepository(taskDao = db.taskDao())
-        }
-        val calendarFactory = remember(calendarRepository, db) {
-            object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return CalendarViewModel(
-                        taskTypeRepository = calendarRepository,
-                        taskDao = db.taskDao()
-                    ) as T
-                }
-            }
-        }
-        val calendarVm: CalendarViewModel = viewModel(
-            key = "calendar_${appUiState.userId}_${appUiState.sessionEpoch}",
-            factory = calendarFactory
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+    ) {
+        AppErrorBanner(
+            error = appUiState.activeBannerError,
+            onDismiss = { err -> onAppEvent(AppUiEvent.ClearErrorBySource(err.source)) }
         )
 
-        CalendarRoute(
-            userId = appUiState.userId,
-            sessionEpoch = appUiState.sessionEpoch,
-            viewModel = calendarVm,
-            onAppEvent = onAppEvent,
-            modifier = Modifier.fillMaxSize()
-        ) { state, onEvent, contentModifier ->
-            CalendarModeContainer(
-                uiState = state,
-                onEvent = onEvent,
-                modifier = contentModifier
-            )
-        }
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxSize()
+        ) {
+            val calendarRepository = remember(db) {
+                RoomTaskTypeRepository(taskDao = db.taskDao())
+            }
 
-        when (appUiState.activeScreen) {
-            AppScreen.TASK_TYPES -> {
-                val repository = remember(db, appUiState.userId) {
-                    RoomTaskTypeRepository(db.taskDao())
-                }
-                val taskTypesVm: TaskTypesViewModel = viewModel(
-                    key = "task_types_${appUiState.userId}",
-                    factory = remember(appUiState.userId, repository) {
-                        TaskTypesViewModel.Factory(
-                            userId = appUiState.userId,
-                            repository = repository
-                        )
+            val currentOnAppEvent by rememberUpdatedState(onAppEvent)
+
+            val calendarFactory = remember(calendarRepository, db, onAppEvent) {
+                object : ViewModelProvider.Factory {
+                    @Suppress("UNCHECKED_CAST")
+                    override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                        return CalendarViewModel(
+                            taskTypeRepository = calendarRepository,
+                            taskDao = db.taskDao(),
+                            onAppEvent = { event ->
+                                    currentOnAppEvent(event)
+                                    android.util.Log.e("ErrWire", "DEBUG...0...${event}")
+                            }
+                        ) as T
                     }
-                )
+                }
+            }
+            val calendarVm: CalendarViewModel = viewModel(
+                key = "calendar_${appUiState.userId}_${appUiState.sessionEpoch}",
+                factory = calendarFactory
+            )
 
-                BackHandler { onAppEvent(AppUiEvent.DismissOverlay) }
+            CalendarRoute(
+                userId = appUiState.userId,
+                sessionEpoch = appUiState.sessionEpoch,
+                viewModel = calendarVm,
+                onAppEvent = onAppEvent,
+                modifier = Modifier.fillMaxSize()
+            ) { state, onEvent, contentModifier ->
 
-                TaskTypesRoute(
-                    viewModel = taskTypesVm,
-                    onBack = { onAppEvent(AppUiEvent.DismissOverlay) },
-                    modifier = Modifier.fillMaxSize()
+                CalendarModeContainer(
+                    uiState = state,
+                    onEvent = onEvent,
+                    onAppEvent = onAppEvent,
+                    viewModel = calendarVm,
+                    modifier = contentModifier
                 )
             }
 
-            AppScreen.SETTINGS -> {
-                BackHandler { onAppEvent(AppUiEvent.DismissOverlay) }
-                // SettingsOverlay(onDismiss = { onAppEvent(AppUiEvent.DismissOverlay) })
-            }
+            when (appUiState.activeScreen) {
+                AppScreen.TASK_TYPES -> {
+                    val repository = remember(db, appUiState.userId) {
+                        RoomTaskTypeRepository(db.taskDao())
+                    }
+                    val taskTypesVm: TaskTypesViewModel = viewModel(
+                        key = "task_types_${appUiState.userId}",
+                        factory = remember(appUiState.userId, repository) {
+                            TaskTypesViewModel.Factory(
+                                userId = appUiState.userId,
+                                repository = repository
+                            )
+                        }
+                    )
 
-            AppScreen.CALENDAR, AppScreen.AUTH_LOGON -> Unit
+                    BackHandler { onAppEvent(AppUiEvent.DismissOverlay) }
+
+                    TaskTypesRoute(
+                        viewModel = taskTypesVm,
+                        onBack = { onAppEvent(AppUiEvent.DismissOverlay) },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                AppScreen.SETTINGS -> {
+                    BackHandler { onAppEvent(AppUiEvent.DismissOverlay) }
+                }
+
+                AppScreen.CALENDAR, AppScreen.AUTH_LOGON -> Unit
+            }
         }
     }
 }
-
-private operator fun MutableState<T>.compareTo(emptyMap: Any): Int {}

@@ -9,8 +9,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.unit.dp
+import com.codingmama.draftworkspace.common.TimeTarget
 import com.codingmama.draftworkspace.tasks.*
-import com.codingmama.draftworkspace.types.*
+import com.codingmama.draftworkspace.common.*
 import com.codingmama.draftworkspace.utils.*
 import kotlinx.coroutines.*
 import java.time.*
@@ -20,8 +21,8 @@ import java.time.*
 fun TaskEditorBottomSheet(
     draft: TaskSheetDraft,
     taskTypes: List<TaskTypeOption>,
-    conflictError: String?,
     isSaving: Boolean,
+    conflictError: String? = null,
     onEvent: (DayUiEvent) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -70,9 +71,13 @@ fun TaskEditorBottomSheet(
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(bottom = 24.dp)
             ) {
+                SheetConflictStrip(
+                    message = conflictError,
+                    onDismiss = { onEvent(DayUiEvent.ClearConflictError) }
+                )
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -228,20 +233,6 @@ fun TaskEditorBottomSheet(
                     )
                 }
 
-                if (conflictError != null) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.errorContainer
-                    ) {
-                        Text(
-                            text = conflictError,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    }
-                }
-
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -271,4 +262,3 @@ fun TaskEditorBottomSheet(
         }
     }
 }
-
