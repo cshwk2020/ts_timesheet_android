@@ -54,7 +54,11 @@ dependencies {
     // Core AndroidX & Compose
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
+    implementation("androidx.compose.material3:material3")
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.foundation.layout)
     implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.runtime)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
@@ -62,6 +66,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")
+    implementation(libs.androidx.ui)
+
 
     // Coroutines & SAF Storage
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
@@ -80,8 +86,8 @@ dependencies {
     implementation("androidx.media3:media3-common:$media3Version")
 
     // Interactive Audio Waveform (Scrub & Seek Playback)
-    implementation("com.github.lincollincol:compose-audiowaveform:1.1.2")
-    implementation("com.github.lincollincol:Amplituda:v2.3.1")
+    //implementation("com.github.lincollincol:compose-audiowaveform:1.1.2")
+    //implementation("com.github.lincollincol:Amplituda:v2.3.1")
 
     // Image Loading & Storyboard Frames (Coil 3)
     implementation("io.coil-kt.coil3:coil-compose:$coilVersion")
@@ -96,6 +102,17 @@ dependencies {
     // PDF Viewing (Jetpack PDF) & Offline PDF Text Extraction (PdfBox-Android)
     // implementation("androidx.pdf:pdf-compose:$pdfVersion")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
+
+    // WebView Asset Loader & Monaco Editor WebJar
+    //implementation("androidx.webkit:webkit:1.17.0")
+    //implementation("org.webjars.npm:monaco-editor:0.56.0")
+
+    // Rich Text / Markdown / HTML Script Editor
+    //implementation(libs.richeditor.compose)
+
+    // Large-File Code/Script Editor with Line Numbers & Search/Replace
+    //implementation(platform(libs.sora.editor.bom))
+    //implementation(libs.sora.editor)
 
     // Testing
     testImplementation(libs.junit)

@@ -4,44 +4,57 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.codingmama.draftworkspace.ui.theme.DraftWorkspaceTheme
+import androidx.activity.viewModels
+import androidx.compose.material3.*
+import androidx.lifecycle.ViewModelProvider
+import com.codingmama.draftworkspace.app.TimesheetApp
+import com.codingmama.draftworkspace.auth.AuthViewModel
+import com.codingmama.draftworkspace.auth.AuthViewModelFactory
+import com.codingmama.draftworkspace.auth.SessionViewModel
+import com.codingmama.draftworkspace.auth.SessionViewModelFactory
+import com.codingmama.draftworkspace.db.TimesheetDatabase
 
 class MainActivity : ComponentActivity() {
+
+    private val sessionViewModel: SessionViewModel by viewModels {
+        SessionViewModelFactory() // pass db.userDao() later if needed
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+
         super.onCreate(savedInstanceState)
+
+        val db = TimesheetDatabase.getInstance(applicationContext)
+        val authViewModel = ViewModelProvider(
+            this,
+            AuthViewModelFactory(db.userDao())
+        )[AuthViewModel::class.java]
+
         enableEdgeToEdge()
         setContent {
+
+            MaterialTheme {
+                TimesheetApp(
+                    db = db,
+                    sessionViewModel = sessionViewModel,
+                    authViewModel = authViewModel
+                )
+            }
+
+            /*
             DraftWorkspaceTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        AuthGateScreen(viewModel = authViewModel)
+                    }
                 }
-            }
+                */
+
+
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    DraftWorkspaceTheme {
-        Greeting("Android")
     }
 }
