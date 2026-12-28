@@ -8,7 +8,7 @@ fun extractTaskTypeColor(taskType: TaskTypeOption?): Color? {
     return parseCssOrHexColorOrNull(raw)
 }
 
-private fun parseCssOrHexColorOrNull(raw: String): Color? {
+fun parseCssOrHexColorOrNull(raw: String): Color? {
     val trimmed = raw.trim()
     if (trimmed.isEmpty()) return null
 

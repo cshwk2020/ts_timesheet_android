@@ -1,4 +1,4 @@
-package com.codingmama.draftworkspace.calendar
+package com.codingmama.draftworkspace.calendar.inputform
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -9,6 +9,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.unit.dp
+import com.codingmama.draftworkspace.calendar.CalendarUiEvent
 import com.codingmama.draftworkspace.common.TimeTarget
 import com.codingmama.draftworkspace.tasks.*
 import com.codingmama.draftworkspace.common.*

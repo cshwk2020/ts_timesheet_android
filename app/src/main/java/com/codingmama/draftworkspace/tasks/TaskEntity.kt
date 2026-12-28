@@ -59,3 +59,5 @@ fun TaskEntity.toTaskItem(): TaskItem = TaskItem(
     difficultyLevel = difficultyLevel?: 0.0,
     syncStatus = SyncStatus.IDLE
 )
+
+

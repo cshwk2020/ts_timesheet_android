@@ -1,4 +1,4 @@
-package com.codingmama.draftworkspace.calendar
+package com.codingmama.draftworkspace.calendar.month
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -9,13 +9,17 @@ import androidx.compose.material.icons.outlined.Coffee
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.*
+import com.codingmama.draftworkspace.calendar.CalendarDayTaskCell
+import com.codingmama.draftworkspace.calendar.CalendarUiEvent
+import com.codingmama.draftworkspace.calendar.CalendarUiState
 import com.codingmama.draftworkspace.common.*
 import com.codingmama.draftworkspace.common.MonthDay
 import com.codingmama.draftworkspace.tasks.*
 import java.time.*
-import java.time.temporal.*
 
 private val MonthDayColumnMinWidth: Dp = 105.dp
 
@@ -41,8 +45,6 @@ fun CalendarMonthModeScreen(
     val weeks: List<List<MonthDay>> = remember(month) {
         val firstOfMonth = month.atDay(1)
         val lastOfMonth = month.atEndOfMonth()
-        val leading = firstOfMonth.dayOfWeek.value % 7 // Sunday=0..Saturday=6; DayOfWeek MONDAY=1..SUNDAY=7 -> Sunday value 7%7=0
-        // Actually DayOfWeek: MONDAY=1..SUNDAY=7; Sunday as first col => index 0 when day is SUNDAY.
         val leadingDays = when (firstOfMonth.dayOfWeek) {
             DayOfWeek.SUNDAY -> 0
             DayOfWeek.MONDAY -> 1
@@ -53,7 +55,7 @@ fun CalendarMonthModeScreen(
             DayOfWeek.SATURDAY -> 6
         }
         val trailingDays = when (lastOfMonth.dayOfWeek) {
-            DayOfWeek.SUNDAY -> 0 // no trailing if ends Sunday? but week ends Saturday -> if Sunday is last day need full row? Grid is Sun..Sat, Sunday last day of month means last day is first col; trailing should be 6 to fill row. Wait Sunday is col0, Saturday col6. If month ends Sunday (col0), trailingDays=6 to complete row.
+            DayOfWeek.SUNDAY -> 0
             DayOfWeek.MONDAY -> 5
             DayOfWeek.TUESDAY -> 4
             DayOfWeek.WEDNESDAY -> 3
@@ -106,11 +108,31 @@ fun CalendarMonthModeScreen(
                 .horizontalScroll(scrollState)
                 .background(SlotBackgroundColor)
         ) {
-            weekDayNames.forEach { name ->
+            weekDayNames.forEachIndexed { index, name ->
+                val isLastCol = index == weekDayNames.lastIndex
                 Box(
                     modifier = Modifier
                         .width(MonthDayColumnMinWidth)
                         .height(44.dp)
+                        .drawWithContent {
+                            drawContent()
+                            val stroke = 1.dp.toPx()
+                            if (!isLastCol) {
+                                drawLine(
+                                    color = GridLineColor,
+                                    start = Offset(size.width - stroke / 2f, 0f),
+                                    end = Offset(size.width - stroke / 2f, size.height),
+                                    strokeWidth = stroke
+                                )
+                            }
+                            val y = size.height - stroke / 2f
+                            drawLine(
+                                color = GridLineColor,
+                                start = Offset(0f, y),
+                                end = Offset(size.width, y),
+                                strokeWidth = stroke
+                            )
+                        }
                         .padding(horizontal = 6.dp, vertical = 8.dp),
                     contentAlignment = Alignment.CenterEnd
                 ) {
@@ -132,15 +154,16 @@ fun CalendarMonthModeScreen(
                 items = weeks,
                 key = { week -> week.first().date.toString() }
             ) { week ->
+                val isLastWeek = week === weeks.last()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(IntrinsicSize.Min)
                         .heightIn(min = 120.dp)
                         .horizontalScroll(scrollState)
-                        .border(1.dp, GridLineColor)
                 ) {
-                    week.forEach { dayItem ->
+                    week.forEachIndexed { dayIndex, dayItem ->
+                        val isLastCol = dayIndex == week.lastIndex
                         val day = dayItem.date
                         val dayStartMs = day.atStartOfDay(zoneId).toInstant().toEpochMilli()
                         val dayEndMs = day.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli()
@@ -163,6 +186,27 @@ fun CalendarMonthModeScreen(
                                     else if (isToday) Color(0xFFF6ECE1)
                                     else SlotBackgroundColor
                                 )
+                                .drawWithContent {
+                                    drawContent()
+                                    val stroke = 1.dp.toPx()
+                                    if (!isLastCol) {
+                                        drawLine(
+                                            color = GridLineColor,
+                                            start = Offset(size.width - stroke / 2f, 0f),
+                                            end = Offset(size.width - stroke / 2f, size.height),
+                                            strokeWidth = stroke
+                                        )
+                                    }
+                                    if (!isLastWeek) {
+                                        val y = size.height - stroke / 2f
+                                        drawLine(
+                                            color = GridLineColor,
+                                            start = Offset(0f, y),
+                                            end = Offset(size.width, y),
+                                            strokeWidth = stroke
+                                        )
+                                    }
+                                }
                                 .padding(horizontal = 4.dp, vertical = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -250,4 +294,3 @@ fun CalendarMonthModeScreen(
         }
     }
 }
-

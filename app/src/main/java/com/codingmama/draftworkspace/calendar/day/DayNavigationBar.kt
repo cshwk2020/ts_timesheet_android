@@ -1,4 +1,4 @@
-package com.codingmama.draftworkspace.calendar
+package com.codingmama.draftworkspace.calendar.day
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*

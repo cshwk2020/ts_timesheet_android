@@ -4,9 +4,10 @@ import androidx.lifecycle.*
 import com.codingmama.draftworkspace.app.AppUiEvent
 import com.codingmama.draftworkspace.app.error.AppBannerError
 import com.codingmama.draftworkspace.app.error.AppErrorSource
+import com.codingmama.draftworkspace.auth.SessionDefaults
 import com.codingmama.draftworkspace.common.CalendarMode
-import com.codingmama.draftworkspace.tasks.*
 import com.codingmama.draftworkspace.common.SessionDateKey
+import com.codingmama.draftworkspace.tasks.*
 import com.codingmama.draftworkspace.utils.checkTaskOverlap
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -28,13 +29,18 @@ class CalendarViewModel(
         data class Error(val message: String) : SaveTaskResult
     }
 
-    private val _uiState = MutableStateFlow(CalendarUiState())
+    private val _uiState = MutableStateFlow(
+        CalendarUiState(
+            userId = SessionDefaults.DEFAULT_USER_ID,
+            sessionEpoch = 1L
+        )
+    )
     val uiState: StateFlow<CalendarUiState> = _uiState.asStateFlow()
 
     private val sessionKey = MutableStateFlow(
         SessionDateKey(
-            userId = "",
-            sessionEpoch = 0L,
+            userId = SessionDefaults.DEFAULT_USER_ID,
+            sessionEpoch = 1L,
             date = LocalDate.now(zoneId),
             mode = CalendarMode.DAY
         )
@@ -55,7 +61,7 @@ class CalendarViewModel(
                         if (key.userId.isBlank()) {
                             flowOf(emptyList())
                         } else {
-                            val [rangeStart, rangeEnd] = rangeMillisFor(key.mode, key.date, zoneId)
+                            val (rangeStart, rangeEnd) = rangeMillisFor(key.mode, key.date, zoneId)
                             dao.observeTasksInRange(
                                 userId = key.userId,
                                 rangeStart = rangeStart,
@@ -113,15 +119,17 @@ class CalendarViewModel(
         return start to endInclusive
     }
 
-
     fun bindSession(userId: String, sessionEpoch: Long) {
+        val safeUserId = userId.ifBlank { SessionDefaults.DEFAULT_USER_ID }
+        val safeEpoch = if (sessionEpoch <= 0L) 1L else sessionEpoch
+
         val current = _uiState.value
-        val sameSession = current.userId == userId && current.sessionEpoch == sessionEpoch
+        val sameSession = current.userId == safeUserId && current.sessionEpoch == safeEpoch
 
         _uiState.update { state ->
             state.copy(
-                userId = userId,
-                sessionEpoch = sessionEpoch,
+                userId = safeUserId,
+                sessionEpoch = safeEpoch,
                 tasks = if (sameSession) state.tasks else emptyList(),
                 taskTypes = if (sameSession) state.taskTypes else emptyList(),
                 conflictError = null,
@@ -130,12 +138,17 @@ class CalendarViewModel(
             )
         }
 
-        sessionKey.update { it.copy(userId = userId,
-                                    sessionEpoch = sessionEpoch,
-                                    mode = current.selectedMode) }
+        sessionKey.update {
+            it.copy(
+                userId = safeUserId,
+                sessionEpoch = safeEpoch,
+                date = current.selectedDate,
+                mode = current.selectedMode
+            )
+        }
 
         if (!sameSession || typesJob == null) {
-            observeTypesForSession(userId, sessionEpoch)
+            observeTypesForSession(safeUserId, safeEpoch)
         }
     }
 
@@ -145,16 +158,17 @@ class CalendarViewModel(
 
     private fun observeTypesForSession(userId: String, sessionEpoch: Long) {
         val repo = taskTypeRepository ?: return
+        val safeUserId = userId.ifBlank { SessionDefaults.DEFAULT_USER_ID }
         typesJob?.cancel()
         typesJob = viewModelScope.launch {
-            repo.observeTaskTypes(userId = userId, includeDeleted = true)
+            repo.observeTaskTypes(userId = safeUserId, includeDeleted = true)
                 .catch { e ->
                     reportCalendarError("calendar_observe_types", e.message ?: "Failed to load task types")
                     emit(emptyList())
                 }
                 .collect { types ->
                     _uiState.update { state ->
-                        if (state.userId == userId && state.sessionEpoch == sessionEpoch) {
+                        if (state.userId == safeUserId && state.sessionEpoch == sessionEpoch) {
                             state.copy(taskTypes = types.map { it.toTaskTypeOption() })
                         } else {
                             state
@@ -175,7 +189,6 @@ class CalendarViewModel(
                 _uiState.update { it.copy(selectedMode = event.mode) }
                 sessionKey.update { it.copy(mode = event.mode) }
             }
-
 
             is CalendarUiEvent.OpenAddTaskSheet -> {
                 val date = event.date
@@ -259,7 +272,7 @@ class CalendarViewModel(
 
             is CalendarUiEvent.SaveTask -> {
                 val dao = taskDao
-                val userId = _uiState.value.userId
+                val userId = _uiState.value.userId.ifBlank { SessionDefaults.DEFAULT_USER_ID }
                 val isEditing = event.task.id.isNotBlank()
                 val taskToSave = if (isEditing) {
                     event.task
@@ -327,7 +340,7 @@ class CalendarViewModel(
 
             is CalendarUiEvent.DeleteTask -> {
                 val dao = taskDao
-                val userId = _uiState.value.userId
+                val userId = _uiState.value.userId.ifBlank { SessionDefaults.DEFAULT_USER_ID }
                 if (dao == null || userId.isBlank()) {
                     _uiState.update { state ->
                         state.copy(
@@ -360,7 +373,6 @@ class CalendarViewModel(
                 _uiState.update { it.copy(conflictError = null) }
             }
 
-            // App-level navigation routed in CalendarRoute to AppUiEvent
             CalendarUiEvent.OpenTaskTypes,
             CalendarUiEvent.OpenSettings,
             CalendarUiEvent.OpenAuthLogon,
@@ -394,12 +406,4 @@ class CalendarViewModel(
             colorHex = color,
             isArchived = deletedAt != null
         )
-
-    private fun inclusiveDayBoundsMillis(date: LocalDate, zone: ZoneId): Pair<Long, Long> {
-        val start = date.atStartOfDay(zone).toInstant().toEpochMilli()
-        val endInclusive = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1L
-        return start to endInclusive
-    }
 }
-
-

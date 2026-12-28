@@ -8,6 +8,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface UserDao {
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertUser(user: AuthUserEntity)
+
     @Query("SELECT * FROM auth_user_table WHERE username = :username AND deleted_at IS NULL LIMIT 1")
     suspend fun findByUsername(username: String): AuthUserEntity?
 

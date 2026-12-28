@@ -1,4 +1,4 @@
-package com.codingmama.draftworkspace.calendar
+package com.codingmama.draftworkspace.calendar.day
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
+import com.codingmama.draftworkspace.calendar.CalendarDayTaskCell
+import com.codingmama.draftworkspace.calendar.CalendarUiEvent
+import com.codingmama.draftworkspace.calendar.CalendarUiState
 import com.codingmama.draftworkspace.common.*
 import com.codingmama.draftworkspace.tasks.TaskItem
 import com.codingmama.draftworkspace.tasks.TaskTypeOption

@@ -11,12 +11,19 @@ import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.*
+import com.codingmama.draftworkspace.calendar.day.CalendarDayModeScreen
+import com.codingmama.draftworkspace.calendar.day.DayNavigationBar
+import com.codingmama.draftworkspace.calendar.month.CalendarMonthModeScreen
+import com.codingmama.draftworkspace.calendar.month.MonthNavigationBar
+import com.codingmama.draftworkspace.calendar.week.CalendarWeekModeScreen
+import com.codingmama.draftworkspace.calendar.week.WeekNavigationBar
+import com.codingmama.draftworkspace.calendar.year.CalendarYearModeScreen
+import com.codingmama.draftworkspace.calendar.year.YearNavigationBar
+import com.codingmama.draftworkspace.calendar.year.YearStatsFilters
+import com.codingmama.draftworkspace.calendar.year.YearStatsUiState
 import com.codingmama.draftworkspace.common.CalendarMode
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-
-private val DayHeaderDateFormatter = DateTimeFormatter.ofPattern("EEE, d MMM yyyy")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -24,6 +31,8 @@ fun CalendarShellScreen(
     uiState: CalendarUiState,
     onEvent: (CalendarUiEvent) -> Unit,
     modifier: Modifier = Modifier,
+    statsUiState: YearStatsUiState = YearStatsUiState(),
+    onStatsFiltersChange: (YearStatsFilters) -> Unit = {},
     content: (@Composable (CalendarUiState, (CalendarUiEvent) -> Unit, Modifier) -> Unit)? = null
 ) {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -164,9 +173,7 @@ fun CalendarShellScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-
                 when (uiState.selectedMode) {
-
                     CalendarMode.DAY -> {
                         DayNavigationBar(
                             selectedDate = selectedDate,
@@ -190,62 +197,21 @@ fun CalendarShellScreen(
                     CalendarMode.MONTH -> {
                         MonthNavigationBar(
                             selectedDate = selectedDate,
-                            onSelectDate = { newDate -> onEvent(CalendarUiEvent.SelectDate(newDate)) },
+                            onSelectDate = { newDate ->
+                                onEvent(CalendarUiEvent.SelectDate(newDate))
+                            },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
 
-                    else -> {
-                        Surface(
-                            color = Color(0xFFF7F4F1),
+                    CalendarMode.YEAR -> {
+                        YearNavigationBar(
+                            selectedDate = selectedDate,
+                            onSelectDate = { newDate ->
+                                onEvent(CalendarUiEvent.SelectDate(newDate))
+                            },
                             modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = selectedDate.format(DayHeaderDateFormatter),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = Color(0xFF2B1E19)
-                                )
-
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    if (uiState.isLoading || uiState.isSavingTask) {
-                                        CircularProgressIndicator(
-                                            strokeWidth = 2.dp,
-                                            modifier = Modifier.size(14.dp),
-                                            color = Color(0xFF4A2815)
-                                        )
-                                        Text(
-                                            text = if (uiState.isSavingTask) "Saving…" else "Syncing…",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Color(0xFF4A2815)
-                                        )
-                                    }
-
-                                    TextButton(
-                                        onClick = { onEvent(CalendarUiEvent.SelectDate(LocalDate.now())) },
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                                    ) {
-                                        Text(
-                                            text = "Today",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = Color(0xFF4A2815)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        HorizontalDivider(color = Color(0xFFE5DFD9))
+                        )
                     }
                 }
 
@@ -272,19 +238,18 @@ fun CalendarShellScreen(
                                     modifier = Modifier.fillMaxSize()
                                 )
 
-                                CalendarMode.MONTH,
-                                CalendarMode.YEAR -> Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .padding(24.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "${uiState.selectedMode.name} view coming soon",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        color = Color(0xFF2B1D12)
-                                    )
-                                }
+                                CalendarMode.MONTH -> CalendarMonthModeScreen(
+                                    uiState = uiState,
+                                    onEvent = onEvent,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+
+                                CalendarMode.YEAR -> CalendarYearModeScreen(
+                                    statsUiState = statsUiState,
+                                    taskTypes = uiState.taskTypes,
+                                    onFiltersChange = onStatsFiltersChange,
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
                         }
                     }

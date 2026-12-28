@@ -10,8 +10,27 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface TaskDao {
 
-    // ---- Task types ----
 
+    // ---- Year mode Stat
+    @Query(
+        """
+    SELECT * FROM tasks
+    WHERE user_id = :userId
+      AND deleted_at IS NULL
+      AND from_timestamp >= :rangeStart
+      AND from_timestamp <= :rangeEnd
+    ORDER BY from_timestamp ASC
+    """
+    )
+    fun observeTasksForYearRange(
+        userId: String,
+        rangeStart: Long,
+        rangeEnd: Long
+    ): Flow<List<TaskEntity>>
+
+
+
+    // ---- Task types ----
 
     @Query("SELECT * FROM task_types WHERE id = :id LIMIT 1")
     suspend fun getTaskTypeById(id: String): TaskTypeEntity?

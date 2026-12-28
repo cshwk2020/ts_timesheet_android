@@ -1,4 +1,4 @@
-package com.codingmama.draftworkspace.calendar
+package com.codingmama.draftworkspace.calendar.week
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +22,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.codingmama.draftworkspace.calendar.CalendarDayTaskCell
+import com.codingmama.draftworkspace.calendar.CalendarUiEvent
+import com.codingmama.draftworkspace.calendar.CalendarUiState
 import com.codingmama.draftworkspace.common.*
 import com.codingmama.draftworkspace.tasks.TaskItem
 import com.codingmama.draftworkspace.tasks.TaskTypeOption
@@ -29,7 +32,6 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
-
 
 private val WeekHours: List<Int> = (0..23).toList()
 private val TimeRailWidth: Dp = 112.dp
@@ -89,15 +91,52 @@ fun CalendarWeekModeScreen(
                     .width(TimeRailWidth)
                     .height(56.dp)
                     .background(RailBackgroundColor)
+                    .drawWithContent {
+                        drawContent()
+                        val stroke = 1.dp.toPx()
+                        drawLine(
+                            color = GridLineColor,
+                            start = Offset(size.width - stroke / 2f, 0f),
+                            end = Offset(size.width - stroke / 2f, size.height),
+                            strokeWidth = stroke
+                        )
+                        val y = size.height - stroke / 2f
+                        drawLine(
+                            color = GridLineColor,
+                            start = Offset(0f, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = stroke
+                        )
+                    }
             )
 
-            weekDays.forEach { day ->
+            weekDays.forEachIndexed { index, day ->
                 val isToday = day == today
+                val isLastCol = index == weekDays.lastIndex
                 Column(
                     modifier = Modifier
                         .width(DayColumnMinWidth)
                         .height(56.dp)
                         .background(if (isToday) Color(0xFFF6ECE1) else Color.White)
+                        .drawWithContent {
+                            drawContent()
+                            val stroke = 1.dp.toPx()
+                            if (!isLastCol) {
+                                drawLine(
+                                    color = GridLineColor,
+                                    start = Offset(size.width - stroke / 2f, 0f),
+                                    end = Offset(size.width - stroke / 2f, size.height),
+                                    strokeWidth = stroke
+                                )
+                            }
+                            val y = size.height - stroke / 2f
+                            drawLine(
+                                color = GridLineColor,
+                                start = Offset(0f, y),
+                                end = Offset(size.width, y),
+                                strokeWidth = stroke
+                            )
+                        }
                         .padding(horizontal = 4.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
@@ -154,32 +193,31 @@ fun CalendarWeekModeScreen(
                         .height(IntrinsicSize.Min)
                         .heightIn(min = 50.dp)
                         .horizontalScroll(scrollState)
-                        .drawWithContent {
-                            drawContent()
-                            val stroke = 1.dp.toPx()
-                            val railWidthPx = TimeRailWidth.toPx()
-                            drawLine(
-                                color = GridLineColor,
-                                start = Offset(railWidthPx, 0f),
-                                end = Offset(railWidthPx, size.height),
-                                strokeWidth = stroke
-                            )
-                            if (!isLastRow) {
-                                val y = size.height - stroke / 2f
-                                drawLine(
-                                    color = GridLineColor,
-                                    start = Offset(0f, y),
-                                    end = Offset(size.width, y),
-                                    strokeWidth = stroke
-                                )
-                            }
-                        }
                 ) {
                     Box(
                         modifier = Modifier
                             .width(TimeRailWidth)
                             .fillMaxHeight()
                             .background(RailBackgroundColor)
+                            .drawWithContent {
+                                drawContent()
+                                val stroke = 1.dp.toPx()
+                                drawLine(
+                                    color = GridLineColor,
+                                    start = Offset(size.width - stroke / 2f, 0f),
+                                    end = Offset(size.width - stroke / 2f, size.height),
+                                    strokeWidth = stroke
+                                )
+                                if (!isLastRow) {
+                                    val y = size.height - stroke / 2f
+                                    drawLine(
+                                        color = GridLineColor,
+                                        start = Offset(0f, y),
+                                        end = Offset(size.width, y),
+                                        strokeWidth = stroke
+                                    )
+                                }
+                            }
                             .padding(horizontal = 8.dp, vertical = 10.dp),
                         contentAlignment = Alignment.TopStart
                     ) {
@@ -192,7 +230,8 @@ fun CalendarWeekModeScreen(
                         )
                     }
 
-                    weekDays.forEach { day ->
+                    weekDays.forEachIndexed { dayIndex, day ->
+                        val isLastCol = dayIndex == weekDays.lastIndex
                         val dayStartMs = day.atTime(hour, 0)
                             .atZone(zoneId).toInstant().toEpochMilli()
                         val dayEndDate = if (hour == 23) day.plusDays(1) else day
@@ -210,6 +249,27 @@ fun CalendarWeekModeScreen(
                                 .width(DayColumnMinWidth)
                                 .fillMaxHeight()
                                 .background(SlotBackgroundColor)
+                                .drawWithContent {
+                                    drawContent()
+                                    val stroke = 1.dp.toPx()
+                                    if (!isLastCol) {
+                                        drawLine(
+                                            color = GridLineColor,
+                                            start = Offset(size.width - stroke / 2f, 0f),
+                                            end = Offset(size.width - stroke / 2f, size.height),
+                                            strokeWidth = stroke
+                                        )
+                                    }
+                                    if (!isLastRow) {
+                                        val y = size.height - stroke / 2f
+                                        drawLine(
+                                            color = GridLineColor,
+                                            start = Offset(0f, y),
+                                            end = Offset(size.width, y),
+                                            strokeWidth = stroke
+                                        )
+                                    }
+                                }
                                 .padding(horizontal = 4.dp, vertical = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -261,4 +321,3 @@ fun CalendarWeekModeScreen(
         }
     }
 }
-

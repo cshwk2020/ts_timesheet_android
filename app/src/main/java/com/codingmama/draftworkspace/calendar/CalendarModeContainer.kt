@@ -8,8 +8,14 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.unit.dp
 import com.codingmama.draftworkspace.app.AppUiEvent
 import com.codingmama.draftworkspace.app.error.AppErrorSource
+import com.codingmama.draftworkspace.calendar.day.CalendarDayModeScreen
+import com.codingmama.draftworkspace.calendar.inputform.TaskEditorBottomSheet
+import com.codingmama.draftworkspace.calendar.month.CalendarMonthModeScreen
+import com.codingmama.draftworkspace.calendar.week.CalendarWeekModeScreen
+import com.codingmama.draftworkspace.calendar.year.CalendarYearModeScreen
+import com.codingmama.draftworkspace.calendar.year.YearStatsFilters
+import com.codingmama.draftworkspace.calendar.year.YearStatsUiState
 import com.codingmama.draftworkspace.common.CalendarMode
-import com.codingmama.draftworkspace.tasks.*
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -19,6 +25,8 @@ fun CalendarModeContainer(
     onEvent: (CalendarUiEvent) -> Unit,
     onAppEvent: (AppUiEvent) -> Unit,
     viewModel: CalendarViewModel? = null,
+    statsUiState: YearStatsUiState = YearStatsUiState(),
+    onStatsFiltersChange: (YearStatsFilters) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val zoneId = ZoneId.systemDefault()
@@ -54,18 +62,12 @@ fun CalendarModeContainer(
                 modifier = Modifier.fillMaxSize()
             )
 
-            CalendarMode.YEAR -> Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "${uiState.selectedMode.name} view coming soon",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFF2B1D12)
-                )
-            }
+            CalendarMode.YEAR -> CalendarYearModeScreen(
+                statsUiState = statsUiState,
+                taskTypes = uiState.taskTypes,
+                onFiltersChange = onStatsFiltersChange,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 

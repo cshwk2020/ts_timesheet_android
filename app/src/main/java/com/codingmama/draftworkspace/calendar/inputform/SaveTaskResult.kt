@@ -1,4 +1,4 @@
-package com.codingmama.draftworkspace.calendar
+package com.codingmama.draftworkspace.calendar.inputform
 
 sealed interface SaveTaskResult {
     data object Success : SaveTaskResult

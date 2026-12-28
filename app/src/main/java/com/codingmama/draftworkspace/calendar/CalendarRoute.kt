@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.codingmama.draftworkspace.app.AppUiEvent
+import com.codingmama.draftworkspace.calendar.year.YearStatsFilters
+import com.codingmama.draftworkspace.calendar.year.YearStatsUiState
 
 @Composable
 fun CalendarRoute(
@@ -13,6 +15,8 @@ fun CalendarRoute(
     sessionEpoch: Long,
     viewModel: CalendarViewModel,
     onAppEvent: (AppUiEvent) -> Unit,
+    statsUiState: YearStatsUiState = YearStatsUiState(),
+    onStatsFiltersChange: (YearStatsFilters) -> Unit = {},
     modifier: Modifier = Modifier,
     errorBanner: (@Composable () -> Unit)? = null,
     content: (@Composable (CalendarUiState, (CalendarUiEvent) -> Unit, Modifier) -> Unit)? = null
@@ -34,6 +38,8 @@ fun CalendarRoute(
                 else -> viewModel.onEvent(event)
             }
         },
+        statsUiState = statsUiState,
+        onStatsFiltersChange = onStatsFiltersChange,
         modifier = modifier,
         content = content
     )

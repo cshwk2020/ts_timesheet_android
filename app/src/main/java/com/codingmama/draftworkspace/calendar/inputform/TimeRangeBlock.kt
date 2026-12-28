@@ -1,4 +1,4 @@
-package com.codingmama.draftworkspace.calendar
+package com.codingmama.draftworkspace.calendar.inputform
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -14,8 +14,8 @@ import java.time.*
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TimeRangeBlock(
-    startZdt: java.time.ZonedDateTime,
-    endZdt: java.time.ZonedDateTime,
+    startZdt: ZonedDateTime,
+    endZdt: ZonedDateTime,
     startTimestampMs: Long,
     endTimestampMs: Long,
     zoneId: ZoneId,

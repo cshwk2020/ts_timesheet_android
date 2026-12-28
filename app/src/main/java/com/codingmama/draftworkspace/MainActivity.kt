@@ -9,7 +9,6 @@ import androidx.compose.material3.*
 import androidx.lifecycle.ViewModelProvider
 import com.codingmama.draftworkspace.app.TimesheetApp
 import com.codingmama.draftworkspace.auth.AuthViewModel
-import com.codingmama.draftworkspace.auth.AuthViewModelFactory
 import com.codingmama.draftworkspace.auth.SessionViewModel
 import com.codingmama.draftworkspace.auth.SessionViewModelFactory
 import com.codingmama.draftworkspace.db.TimesheetDatabase
@@ -27,7 +26,7 @@ class MainActivity : ComponentActivity() {
         val db = TimesheetDatabase.getInstance(applicationContext)
         val authViewModel = ViewModelProvider(
             this,
-            AuthViewModelFactory(db.userDao())
+            AuthViewModel.AuthViewModelFactory(db.userDao())
         )[AuthViewModel::class.java]
 
         enableEdgeToEdge()
