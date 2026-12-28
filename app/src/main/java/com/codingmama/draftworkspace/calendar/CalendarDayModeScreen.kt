@@ -17,7 +17,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.codingmama.draftworkspace.common.*
 import com.codingmama.draftworkspace.tasks.TaskItem
-import com.codingmama.draftworkspace.tasks.TaskStatus
 import com.codingmama.draftworkspace.tasks.TaskTypeOption
 import java.time.LocalDate
 import java.time.ZoneId
@@ -27,26 +26,16 @@ fun CalendarDayModeScreen(
     uiState: CalendarUiState,
     onEvent: (CalendarUiEvent) -> Unit,
     modifier: Modifier = Modifier,
-    selectedDate: LocalDate = LocalDate.now(),
-    taskTypesById: Map<String, TaskTypeOption>? = null,
-    onOpenSlotEditor: ((date: LocalDate, hour: Int) -> Unit)? = null,
-    onOpenTaskEditor: ((TaskItem) -> Unit)? = null,
     zoneId: ZoneId = ZoneId.systemDefault()
 ) {
+    val selectedDate: LocalDate = uiState.selectedDate
     val tasks: List<TaskItem> = uiState.tasks
 
     val resolvedTaskTypesById: Map<String, TaskTypeOption> =
-        remember(taskTypesById, uiState.taskTypes) {
-            val fromState = uiState.taskTypes
+        remember(uiState.taskTypes) {
+            uiState.taskTypes
                 .filter { it.id.isNotBlank() }
                 .associateBy { it.id.trim() }
-
-            val fromProp = taskTypesById
-                ?.filterKeys { it.isNotBlank() }
-                ?.mapKeys { it.key.trim() }
-                .orEmpty()
-
-            if (fromProp.isNotEmpty()) fromState + fromProp else fromState
         }
 
     val dayTasks = remember(tasks, selectedDate, zoneId) {
@@ -145,7 +134,7 @@ fun CalendarDayModeScreen(
                             .coerceAtLeast(0L)
                             .toInt()
 
-                        val lookupKey = task.taskTypeId?.trim().orEmpty()
+                        val lookupKey = task.taskTypeId.trim()
                         val matchedTaskType = resolvedTaskTypesById[lookupKey]
                             ?: resolvedTaskTypesById.entries.firstOrNull {
                                 it.key.equals(lookupKey, ignoreCase = true)
@@ -156,19 +145,10 @@ fun CalendarDayModeScreen(
                             taskType = matchedTaskType,
                             overlapMinutes = overlapMinutes,
                             onClick = {
-                                if (onOpenTaskEditor != null) {
-                                    onOpenTaskEditor(task)
-                                } else {
-                                    onEvent(CalendarUiEvent.SaveTask(task))
-                                }
+                                onEvent(CalendarUiEvent.OpenEditTaskSheet(task.id))
                             },
                             onToggleStatus = {
-                                val nextStatus = if (task.status == TaskStatus.DONE) {
-                                    TaskStatus.PLANNED
-                                } else {
-                                    TaskStatus.DONE
-                                }
-                                onEvent(CalendarUiEvent.SaveTask(task.copy(status = nextStatus)))
+                                onEvent(CalendarUiEvent.ToggleTaskStatus(task.id))
                             }
                         )
                     }
@@ -177,8 +157,8 @@ fun CalendarDayModeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = if (hourTasks.isEmpty()) 36.dp else 28.dp)
-                            .clickable(enabled = onOpenSlotEditor != null) {
-                                onOpenSlotEditor?.invoke(selectedDate, hour)
+                            .clickable {
+                                onEvent(CalendarUiEvent.OpenAddTaskSheet(selectedDate, hour))
                             },
                         contentAlignment = Alignment.Center
                     ) {
@@ -193,3 +173,4 @@ fun CalendarDayModeScreen(
         }
     }
 }
+

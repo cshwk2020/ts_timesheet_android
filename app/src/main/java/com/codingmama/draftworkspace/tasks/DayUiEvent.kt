@@ -1,7 +1,7 @@
 package com.codingmama.draftworkspace.tasks
 
 import java.time.LocalDate
-
+/*
 sealed interface DayUiEvent {
     data class OpenAddTaskSheet(val date: LocalDate, val hour: Int) : DayUiEvent
     data class OpenEditTaskSheet(val taskId: String) : DayUiEvent
@@ -14,4 +14,4 @@ sealed interface DayUiEvent {
     data class ToggleTaskStatus(val taskId: String) : DayUiEvent
     data object ClearConflictError : DayUiEvent
 }
-
+*/

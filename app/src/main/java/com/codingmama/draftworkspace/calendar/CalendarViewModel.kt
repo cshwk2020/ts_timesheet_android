@@ -89,7 +89,9 @@ class CalendarViewModel(
                 sessionEpoch = sessionEpoch,
                 tasks = if (sameSession) state.tasks else emptyList(),
                 taskTypes = if (sameSession) state.taskTypes else emptyList(),
-                conflictError = null
+                conflictError = null,
+                taskSheetDraft = if (sameSession) state.taskSheetDraft else null,
+                pendingDeleteTaskId = if (sameSession) state.pendingDeleteTaskId else null
             )
         }
 
@@ -135,6 +137,86 @@ class CalendarViewModel(
             is CalendarUiEvent.SelectMode ->
                 _uiState.update { it.copy(selectedMode = event.mode) }
 
+            is CalendarUiEvent.OpenAddTaskSheet -> {
+                val date = event.date
+                val hour = event.hour.coerceIn(0, 23)
+                val startMs = date.atTime(hour, 0).atZone(zoneId).toInstant().toEpochMilli()
+                val endDate = if (hour == 23) date.plusDays(1) else date
+                val endMs = endDate.atTime((hour + 1) % 24, 0).atZone(zoneId).toInstant().toEpochMilli()
+                val defaultTypeId = _uiState.value.taskTypes.firstOrNull { !it.isArchived }?.id.orEmpty()
+
+                _uiState.update {
+                    it.copy(
+                        taskSheetDraft = TaskSheetDraft(
+                            editingTaskId = null,
+                            startTimestampMs = startMs,
+                            endTimestampMs = endMs,
+                            taskTypeId = defaultTypeId,
+                            isDone = startMs < System.currentTimeMillis(),
+                            difficultyLevel = 0.0,
+                            details = ""
+                        ),
+                        conflictError = null
+                    )
+                }
+            }
+
+            is CalendarUiEvent.OpenEditTaskSheet -> {
+                val task = _uiState.value.tasks.firstOrNull { it.id == event.taskId }
+                if (task != null) {
+                    _uiState.update {
+                        it.copy(
+                            taskSheetDraft = TaskSheetDraft(
+                                editingTaskId = task.id,
+                                startTimestampMs = task.fromTimestampMs,
+                                endTimestampMs = task.toTimestampMs,
+                                taskTypeId = task.taskTypeId,
+                                isDone = task.status == TaskStatus.DONE,
+                                difficultyLevel = task.difficultyLevel,
+                                details = task.taskDetails
+                            ),
+                            conflictError = null
+                        )
+                    }
+                }
+            }
+
+            CalendarUiEvent.DismissTaskSheet ->
+                _uiState.update { it.copy(taskSheetDraft = null, conflictError = null) }
+
+            is CalendarUiEvent.UpdateTaskDraft ->
+                _uiState.update { it.copy(taskSheetDraft = event.draft) }
+
+            CalendarUiEvent.SubmitTaskDraft -> {
+                val draft = _uiState.value.taskSheetDraft ?: return
+                val existing = _uiState.value.tasks.firstOrNull { it.id == draft.editingTaskId }
+                val item = (existing ?: TaskItem(
+                    id = "",
+                    taskDetails = "",
+                    taskTypeId = draft.taskTypeId,
+                    fromTimestampMs = draft.startTimestampMs,
+                    toTimestampMs = draft.endTimestampMs,
+                    status = TaskStatus.PLANNED,
+                    difficultyLevel = 0.0
+                )).copy(
+                    taskDetails = draft.details.trim(),
+                    taskTypeId = draft.taskTypeId,
+                    fromTimestampMs = draft.startTimestampMs,
+                    toTimestampMs = draft.endTimestampMs,
+                    status = if (draft.isDone) TaskStatus.DONE else TaskStatus.PLANNED,
+                    difficultyLevel = draft.difficultyLevel
+                )
+                onEvent(CalendarUiEvent.SaveTask(item))
+            }
+
+            is CalendarUiEvent.ToggleTaskStatus -> {
+                val task = _uiState.value.tasks.firstOrNull { it.id == event.taskId }
+                if (task != null) {
+                    val nextStatus = if (task.status == TaskStatus.DONE) TaskStatus.PLANNED else TaskStatus.DONE
+                    onEvent(CalendarUiEvent.SaveTask(task.copy(status = nextStatus)))
+                }
+            }
+
             is CalendarUiEvent.SaveTask -> {
                 val dao = taskDao
                 val userId = _uiState.value.userId
@@ -168,7 +250,7 @@ class CalendarViewModel(
                 }
 
                 if (dao == null || userId.isBlank()) {
-                    _uiState.update { it.copy(conflictError = null, isSavingTask = false) }
+                    _uiState.update { it.copy(conflictError = null, isSavingTask = false, taskSheetDraft = null) }
                     upsertTaskInState(taskToSave)
                     _saveResults.tryEmit(SaveTaskResult.Success)
                     return
@@ -179,6 +261,7 @@ class CalendarViewModel(
                     onAppEvent?.invoke(AppUiEvent.ClearErrorBySource(AppErrorSource.CALENDAR))
                     try {
                         dao.upsertTask(taskToSave.toEntity(userId = userId))
+                        _uiState.update { it.copy(taskSheetDraft = null) }
                         _saveResults.tryEmit(SaveTaskResult.Success)
                     } catch (e: Exception) {
                         val message = e.message ?: "Failed to save task"
@@ -190,12 +273,27 @@ class CalendarViewModel(
                 }
             }
 
+            is CalendarUiEvent.RequestDeleteTask ->
+                _uiState.update { it.copy(pendingDeleteTaskId = event.taskId) }
+
+            CalendarUiEvent.ConfirmDeleteTask -> {
+                val id = _uiState.value.pendingDeleteTaskId ?: return
+                onEvent(CalendarUiEvent.DeleteTask(id))
+                _uiState.update { it.copy(pendingDeleteTaskId = null) }
+            }
+
+            CalendarUiEvent.DismissDeleteDialog ->
+                _uiState.update { it.copy(pendingDeleteTaskId = null) }
+
             is CalendarUiEvent.DeleteTask -> {
                 val dao = taskDao
                 val userId = _uiState.value.userId
                 if (dao == null || userId.isBlank()) {
                     _uiState.update { state ->
-                        state.copy(tasks = state.tasks.filterNot { it.id == event.taskId })
+                        state.copy(
+                            tasks = state.tasks.filterNot { it.id == event.taskId },
+                            taskSheetDraft = null
+                        )
                     }
                     return
                 }
@@ -209,6 +307,7 @@ class CalendarViewModel(
                             taskId = event.taskId,
                             deletedAt = System.currentTimeMillis()
                         )
+                        _uiState.update { it.copy(taskSheetDraft = null) }
                     } catch (e: Exception) {
                         reportCalendarError("calendar_delete_task", e.message ?: "Failed to delete task")
                     } finally {
@@ -221,6 +320,7 @@ class CalendarViewModel(
                 _uiState.update { it.copy(conflictError = null) }
             }
 
+            // App-level navigation routed in CalendarRoute to AppUiEvent
             CalendarUiEvent.OpenTaskTypes,
             CalendarUiEvent.OpenSettings,
             CalendarUiEvent.OpenAuthLogon,
@@ -251,7 +351,7 @@ class CalendarViewModel(
         TaskTypeOption(
             id = id,
             name = name,
-            colorHex = color,          // 👈 pass the color string through
+            colorHex = color,
             isArchived = deletedAt != null
         )
 
@@ -261,3 +361,5 @@ class CalendarViewModel(
         return start to endInclusive
     }
 }
+
+

@@ -238,7 +238,6 @@ fun CalendarShellScreen(
                             CalendarDayModeScreen(
                                 uiState = uiState,
                                 onEvent = onEvent,
-                                selectedDate = selectedDate,
                                 modifier = Modifier.fillMaxSize()
                             )
                         }

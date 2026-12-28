@@ -23,7 +23,8 @@ fun TaskEditorBottomSheet(
     taskTypes: List<TaskTypeOption>,
     isSaving: Boolean,
     conflictError: String? = null,
-    onEvent: (DayUiEvent) -> Unit
+    pendingDeleteTaskId: String? = null,
+    onEvent: (CalendarUiEvent) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val zoneId = ZoneId.systemDefault()
@@ -52,7 +53,7 @@ fun TaskEditorBottomSheet(
     val isEditing = draft.editingTaskId != null
 
     ModalBottomSheet(
-        onDismissRequest = { onEvent(DayUiEvent.DismissTaskSheet) },
+        onDismissRequest = { onEvent(CalendarUiEvent.DismissTaskSheet) },
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -75,7 +76,7 @@ fun TaskEditorBottomSheet(
             ) {
                 SheetConflictStrip(
                     message = conflictError,
-                    onDismiss = { onEvent(DayUiEvent.ClearConflictError) }
+                    onDismiss = { onEvent(CalendarUiEvent.ClearConflictError) }
                 )
 
                 Row(
@@ -89,7 +90,7 @@ fun TaskEditorBottomSheet(
                     )
                     if (isEditing && draft.editingTaskId != null) {
                         IconButton(
-                            onClick = { onEvent(DayUiEvent.RequestDeleteTask(draft.editingTaskId)) }
+                            onClick = { onEvent(CalendarUiEvent.RequestDeleteTask(draft.editingTaskId)) }
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.DeleteOutline,
@@ -132,7 +133,7 @@ fun TaskEditorBottomSheet(
                                         val newEnd = replaceTimeOnTimestamp(draft.endTimestampMs, chosen, zoneId)
                                         draft.copy(endTimestampMs = newEnd)
                                     }
-                                    onEvent(DayUiEvent.UpdateTaskDraft(updated))
+                                    onEvent(CalendarUiEvent.UpdateTaskDraft(updated))
                                     activeTimeEditor = null
                                 }
                             )
@@ -143,7 +144,7 @@ fun TaskEditorBottomSheet(
                                 expanded = typeMenuExpanded,
                                 onExpandedChange = { typeMenuExpanded = it },
                                 onSelectType = { typeId ->
-                                    onEvent(DayUiEvent.UpdateTaskDraft(draft.copy(taskTypeId = typeId)))
+                                    onEvent(CalendarUiEvent.UpdateTaskDraft(draft.copy(taskTypeId = typeId)))
                                     typeMenuExpanded = false
                                 }
                             )
@@ -152,17 +153,17 @@ fun TaskEditorBottomSheet(
                                 isDone = draft.isDone,
                                 difficultyLevel = draft.difficultyLevel,
                                 onToggleDone = {
-                                    onEvent(DayUiEvent.UpdateTaskDraft(draft.copy(isDone = !draft.isDone)))
+                                    onEvent(CalendarUiEvent.UpdateTaskDraft(draft.copy(isDone = !draft.isDone)))
                                 },
                                 onDifficultyChange = { next ->
-                                    onEvent(DayUiEvent.UpdateTaskDraft(draft.copy(difficultyLevel = next)))
+                                    onEvent(CalendarUiEvent.UpdateTaskDraft(draft.copy(difficultyLevel = next)))
                                 }
                             )
                         }
 
                         OutlinedTextField(
                             value = draft.details,
-                            onValueChange = { onEvent(DayUiEvent.UpdateTaskDraft(draft.copy(details = it))) },
+                            onValueChange = { onEvent(CalendarUiEvent.UpdateTaskDraft(draft.copy(details = it))) },
                             label = { Text("Task Details") },
                             placeholder = { Text("Enter task details...") },
                             minLines = 5,
@@ -195,7 +196,7 @@ fun TaskEditorBottomSheet(
                                 val newEnd = replaceTimeOnTimestamp(draft.endTimestampMs, chosen, zoneId)
                                 draft.copy(endTimestampMs = newEnd)
                             }
-                            onEvent(DayUiEvent.UpdateTaskDraft(updated))
+                            onEvent(CalendarUiEvent.UpdateTaskDraft(updated))
                             activeTimeEditor = null
                         }
                     )
@@ -206,7 +207,7 @@ fun TaskEditorBottomSheet(
                         expanded = typeMenuExpanded,
                         onExpandedChange = { typeMenuExpanded = it },
                         onSelectType = { typeId ->
-                            onEvent(DayUiEvent.UpdateTaskDraft(draft.copy(taskTypeId = typeId)))
+                            onEvent(CalendarUiEvent.UpdateTaskDraft(draft.copy(taskTypeId = typeId)))
                             typeMenuExpanded = false
                         }
                     )
@@ -215,16 +216,16 @@ fun TaskEditorBottomSheet(
                         isDone = draft.isDone,
                         difficultyLevel = draft.difficultyLevel,
                         onToggleDone = {
-                            onEvent(DayUiEvent.UpdateTaskDraft(draft.copy(isDone = !draft.isDone)))
+                            onEvent(CalendarUiEvent.UpdateTaskDraft(draft.copy(isDone = !draft.isDone)))
                         },
                         onDifficultyChange = { next ->
-                            onEvent(DayUiEvent.UpdateTaskDraft(draft.copy(difficultyLevel = next)))
+                            onEvent(CalendarUiEvent.UpdateTaskDraft(draft.copy(difficultyLevel = next)))
                         }
                     )
 
                     OutlinedTextField(
                         value = draft.details,
-                        onValueChange = { onEvent(DayUiEvent.UpdateTaskDraft(draft.copy(details = it))) },
+                        onValueChange = { onEvent(CalendarUiEvent.UpdateTaskDraft(draft.copy(details = it))) },
                         label = { Text("Task Details") },
                         placeholder = { Text("Enter task details...") },
                         minLines = 3,
@@ -238,7 +239,7 @@ fun TaskEditorBottomSheet(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Button(
-                        onClick = { onEvent(DayUiEvent.SubmitTaskDraft) },
+                        onClick = { onEvent(CalendarUiEvent.SubmitTaskDraft) },
                         enabled = draft.details.isNotBlank() &&
                                 draft.taskTypeId.isNotBlank() &&
                                 draft.endTimestampMs > draft.startTimestampMs &&
@@ -260,5 +261,23 @@ fun TaskEditorBottomSheet(
                 Spacer(Modifier.height(4.dp))
             }
         }
+    }
+
+    if (pendingDeleteTaskId != null) {
+        AlertDialog(
+            onDismissRequest = { onEvent(CalendarUiEvent.DismissDeleteDialog) },
+            title = { Text("Delete Task?") },
+            text = { Text("Are you sure you want to delete this task? This action cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = { onEvent(CalendarUiEvent.ConfirmDeleteTask) }) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onEvent(CalendarUiEvent.DismissDeleteDialog) }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 }
