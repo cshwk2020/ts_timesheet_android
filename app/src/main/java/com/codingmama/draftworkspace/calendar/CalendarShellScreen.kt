@@ -164,65 +164,89 @@ fun CalendarShellScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (uiState.selectedMode == CalendarMode.DAY) {
-                    DayNavigationBar(
-                        selectedDate = selectedDate,
-                        onSelectDate = { newDate ->
-                            onEvent(CalendarUiEvent.SelectDate(newDate))
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    Surface(
-                        color = Color(0xFFF7F4F1),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+
+                when (uiState.selectedMode) {
+
+                    CalendarMode.DAY -> {
+                        DayNavigationBar(
+                            selectedDate = selectedDate,
+                            onSelectDate = { newDate ->
+                                onEvent(CalendarUiEvent.SelectDate(newDate))
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    CalendarMode.WEEK -> {
+                        WeekNavigationBar(
+                            selectedDate = selectedDate,
+                            onSelectDate = { newDate ->
+                                onEvent(CalendarUiEvent.SelectDate(newDate))
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    CalendarMode.MONTH -> {
+                        MonthNavigationBar(
+                            selectedDate = selectedDate,
+                            onSelectDate = { newDate -> onEvent(CalendarUiEvent.SelectDate(newDate)) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    else -> {
+                        Surface(
+                            color = Color(0xFFF7F4F1),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = selectedDate.format(DayHeaderDateFormatter),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF2B1E19)
-                            )
-
                             Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                if (uiState.isLoading || uiState.isSavingTask) {
-                                    CircularProgressIndicator(
-                                        strokeWidth = 2.dp,
-                                        modifier = Modifier.size(14.dp),
-                                        color = Color(0xFF4A2815)
-                                    )
-                                    Text(
-                                        text = if (uiState.isSavingTask) "Saving…" else "Syncing…",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFF4A2815)
-                                    )
-                                }
+                                Text(
+                                    text = selectedDate.format(DayHeaderDateFormatter),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF2B1E19)
+                                )
 
-                                TextButton(
-                                    onClick = { onEvent(CalendarUiEvent.SelectDate(LocalDate.now())) },
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Text(
-                                        text = "Today",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = Color(0xFF4A2815)
-                                    )
+                                    if (uiState.isLoading || uiState.isSavingTask) {
+                                        CircularProgressIndicator(
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(14.dp),
+                                            color = Color(0xFF4A2815)
+                                        )
+                                        Text(
+                                            text = if (uiState.isSavingTask) "Saving…" else "Syncing…",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFF4A2815)
+                                        )
+                                    }
+
+                                    TextButton(
+                                        onClick = { onEvent(CalendarUiEvent.SelectDate(LocalDate.now())) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                    ) {
+                                        Text(
+                                            text = "Today",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = Color(0xFF4A2815)
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    HorizontalDivider(color = Color(0xFFE5DFD9))
+                        HorizontalDivider(color = Color(0xFFE5DFD9))
+                    }
                 }
 
                 Box(
@@ -234,12 +258,34 @@ fun CalendarShellScreen(
                         val body = content
                         if (body != null) {
                             body(uiState, onEvent, Modifier.fillMaxSize())
-                        } else if (uiState.selectedMode == CalendarMode.DAY) {
-                            CalendarDayModeScreen(
-                                uiState = uiState,
-                                onEvent = onEvent,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                        } else {
+                            when (uiState.selectedMode) {
+                                CalendarMode.DAY -> CalendarDayModeScreen(
+                                    uiState = uiState,
+                                    onEvent = onEvent,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+
+                                CalendarMode.WEEK -> CalendarWeekModeScreen(
+                                    uiState = uiState,
+                                    onEvent = onEvent,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+
+                                CalendarMode.MONTH,
+                                CalendarMode.YEAR -> Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(24.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "${uiState.selectedMode.name} view coming soon",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = Color(0xFF2B1D12)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

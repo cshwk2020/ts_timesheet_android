@@ -42,8 +42,18 @@ fun CalendarModeContainer(
                 modifier = Modifier.fillMaxSize()
             )
 
-            CalendarMode.WEEK,
-            CalendarMode.MONTH,
+            CalendarMode.WEEK -> CalendarWeekModeScreen(
+                uiState = uiState,
+                onEvent = onEvent,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            CalendarMode.MONTH -> CalendarMonthModeScreen(
+                uiState = uiState,
+                onEvent = onEvent,
+                modifier = Modifier.fillMaxSize()
+            )
+
             CalendarMode.YEAR -> Box(
                 modifier = Modifier
                     .fillMaxSize()

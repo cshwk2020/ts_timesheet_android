@@ -4,12 +4,14 @@ import androidx.lifecycle.*
 import com.codingmama.draftworkspace.app.AppUiEvent
 import com.codingmama.draftworkspace.app.error.AppBannerError
 import com.codingmama.draftworkspace.app.error.AppErrorSource
+import com.codingmama.draftworkspace.common.CalendarMode
 import com.codingmama.draftworkspace.tasks.*
 import com.codingmama.draftworkspace.common.SessionDateKey
 import com.codingmama.draftworkspace.utils.checkTaskOverlap
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import java.time.*
+import java.time.temporal.TemporalAdjusters
 import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -33,7 +35,8 @@ class CalendarViewModel(
         SessionDateKey(
             userId = "",
             sessionEpoch = 0L,
-            date = LocalDate.now(zoneId)
+            date = LocalDate.now(zoneId),
+            mode = CalendarMode.DAY
         )
     )
 
@@ -52,7 +55,7 @@ class CalendarViewModel(
                         if (key.userId.isBlank()) {
                             flowOf(emptyList())
                         } else {
-                            val (rangeStart, rangeEnd) = inclusiveDayBoundsMillis(key.date, zoneId)
+                            val [rangeStart, rangeEnd] = rangeMillisFor(key.mode, key.date, zoneId)
                             dao.observeTasksInRange(
                                 userId = key.userId,
                                 rangeStart = rangeStart,
@@ -79,6 +82,38 @@ class CalendarViewModel(
         }
     }
 
+    private fun rangeMillisFor(mode: CalendarMode, date: LocalDate, zone: ZoneId): Pair<Long, Long> {
+        val startDate: LocalDate
+        val endExclusive: LocalDate
+
+        when (mode) {
+            CalendarMode.DAY -> {
+                startDate = date
+                endExclusive = date.plusDays(1)
+            }
+            CalendarMode.WEEK -> {
+                val sunday = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY))
+                startDate = sunday
+                endExclusive = sunday.plusDays(7)
+            }
+            CalendarMode.MONTH -> {
+                val first = date.withDayOfMonth(1)
+                startDate = first
+                endExclusive = first.plusMonths(1)
+            }
+            CalendarMode.YEAR -> {
+                val jan1 = LocalDate.of(date.year, 1, 1)
+                startDate = jan1
+                endExclusive = LocalDate.of(date.year + 1, 1, 1)
+            }
+        }
+
+        val start = startDate.atStartOfDay(zone).toInstant().toEpochMilli()
+        val endInclusive = endExclusive.atStartOfDay(zone).toInstant().toEpochMilli() - 1L
+        return start to endInclusive
+    }
+
+
     fun bindSession(userId: String, sessionEpoch: Long) {
         val current = _uiState.value
         val sameSession = current.userId == userId && current.sessionEpoch == sessionEpoch
@@ -95,7 +130,9 @@ class CalendarViewModel(
             )
         }
 
-        sessionKey.update { it.copy(userId = userId, sessionEpoch = sessionEpoch) }
+        sessionKey.update { it.copy(userId = userId,
+                                    sessionEpoch = sessionEpoch,
+                                    mode = current.selectedMode) }
 
         if (!sameSession || typesJob == null) {
             observeTypesForSession(userId, sessionEpoch)
@@ -134,8 +171,11 @@ class CalendarViewModel(
                 _uiState.update { it.copy(selectedDate = event.date) }
             }
 
-            is CalendarUiEvent.SelectMode ->
+            is CalendarUiEvent.SelectMode -> {
                 _uiState.update { it.copy(selectedMode = event.mode) }
+                sessionKey.update { it.copy(mode = event.mode) }
+            }
+
 
             is CalendarUiEvent.OpenAddTaskSheet -> {
                 val date = event.date
