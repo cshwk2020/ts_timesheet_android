@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Coffee
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -13,13 +14,16 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.tooling.preview.Preview
+import java.time.*
 import com.codingmama.draftworkspace.calendar.CalendarDayTaskCell
 import com.codingmama.draftworkspace.calendar.CalendarUiEvent
 import com.codingmama.draftworkspace.calendar.CalendarUiState
 import com.codingmama.draftworkspace.common.*
 import com.codingmama.draftworkspace.common.MonthDay
+import com.codingmama.draftworkspace.sync.SyncStatus
 import com.codingmama.draftworkspace.tasks.*
-import java.time.*
+
 
 private val MonthDayColumnMinWidth: Dp = 105.dp
 
@@ -278,13 +282,21 @@ fun CalendarMonthModeScreen(
                                         .clickable {
                                             onEvent(CalendarUiEvent.OpenAddTaskSheet(day, 9))
                                         },
-                                    contentAlignment = Alignment.Center
+                                    contentAlignment = Alignment.TopEnd
                                 ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = "Add task",
+                                        tint = PlaceholderInkColor.copy(alpha = 0.45f),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    /*
                                     Text(
                                         text = if (dayTasks.isEmpty()) "+" else "+ Add",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = PlaceholderInkColor
                                     )
+                                    */
                                 }
                             }
                         }
@@ -294,3 +306,71 @@ fun CalendarMonthModeScreen(
         }
     }
 }
+
+
+
+
+
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun CalendarMonthModeScreenPreview() {
+    val zoneId = ZoneId.of("Asia/Hong_Kong")
+    val selectedDate = LocalDate.of(2026, 12, 29)
+
+    val taskTypes = listOf(
+        TaskTypeOption(
+            id = "work",
+            name = "Work",
+            colorHex = "#4A2815" // adjust field names to match your TaskTypeOption
+        ),
+        TaskTypeOption(
+            id = "dev",
+            name = "Dev",
+            colorHex = "#6D4C41"
+        )
+    )
+
+    val sampleTasks = listOf(
+        TaskItem(
+            id = "t1",
+            taskDetails = "Morning Standup & Coffee",
+            taskTypeId = "work",
+            fromTimestampMs = LocalDate.of(2026, 12, 28)
+                .atTime(9, 0).atZone(zoneId).toInstant().toEpochMilli(),
+            toTimestampMs = LocalDate.of(2026, 12, 28)
+                .atTime(10, 0).atZone(zoneId).toInstant().toEpochMilli(),
+            status = TaskStatus.DONE,
+            difficultyLevel = 3.0,
+            syncStatus = SyncStatus.IDLE
+        ),
+        TaskItem(
+            id = "t2",
+            taskDetails = "Auth Gate Review",
+            taskTypeId = "dev",
+            fromTimestampMs = LocalDate.of(2026, 12, 29)
+                .atTime(14, 0).atZone(zoneId).toInstant().toEpochMilli(),
+            toTimestampMs = LocalDate.of(2026, 12, 29)
+                .atTime(15, 30).atZone(zoneId).toInstant().toEpochMilli(),
+            status = TaskStatus.DONE,
+            difficultyLevel = 3.0,
+            syncStatus = SyncStatus.IDLE
+
+        )
+    )
+
+    val previewState = CalendarUiState(
+        selectedDate = selectedDate,
+        tasks = sampleTasks,
+        taskTypes = taskTypes
+    )
+
+    MaterialTheme {
+        CalendarMonthModeScreen(
+            uiState = previewState,
+            onEvent = {},
+            zoneId = zoneId
+        )
+    }
+}
+

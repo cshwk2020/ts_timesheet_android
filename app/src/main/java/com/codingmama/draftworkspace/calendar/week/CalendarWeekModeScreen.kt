@@ -1,14 +1,12 @@
 package com.codingmama.draftworkspace.calendar.week
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.outlined.Coffee
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -308,11 +306,20 @@ fun CalendarWeekModeScreen(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = "Add task",
+                                    tint = PlaceholderInkColor.copy(alpha = 0.45f),
+                                    modifier = Modifier.size(if (cellTasks.isEmpty()) 18.dp else 14.dp)
+                                )
+                                /*
                                 Text(
                                     text = if (cellTasks.isEmpty()) "+" else "+ Add",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = PlaceholderInkColor
                                 )
+
+                                */
                             }
                         }
                     }

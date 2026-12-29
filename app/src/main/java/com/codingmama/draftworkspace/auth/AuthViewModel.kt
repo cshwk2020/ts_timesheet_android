@@ -3,17 +3,24 @@ package com.codingmama.draftworkspace.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Minimum time the auto-login screen stays visible before authentication completes. */
+public const val AUTOLOGON_MIN_DISPLAY_MS = 2_000L
+
 class AuthViewModel(private val userDao: UserDao) : ViewModel() {
     private val _state = MutableStateFlow(AuthUiState())
     val state: StateFlow<AuthUiState> = _state.asStateFlow()
 
     private var autoLoginAttempted = false
+
+    /** Timestamp when the current auto-login hold started; null when no hold is active. */
+    private var autoLogonHoldStartMs: Long? = null
 
     init {
         checkSession()
@@ -26,14 +33,8 @@ class AuthViewModel(private val userDao: UserDao) : ViewModel() {
             }.getOrNull()
 
             if (defaultUser != null) {
-                _state.update {
-                    it.copy(
-                        user = defaultUser,
-                        isAuthenticated = true,
-                        isLoading = false,
-                        error = null
-                    )
-                }
+                // Apply the 2s minimum hold so AuthGateScreen does not flash by.
+                holdThenAuthenticate(defaultUser)
             } else {
                 _state.update {
                     it.copy(
@@ -50,11 +51,13 @@ class AuthViewModel(private val userDao: UserDao) : ViewModel() {
     fun autoLogin() {
         autoLoginAttempted = true
         viewModelScope.launch {
+            _state.update { it.copy(isLoading = true, error = null) }
+
             val existing = runCatching {
                 userDao.findByUsername(SessionDefaults.DEFAULT_USERNAME)
             }.getOrNull()
 
-            if (existing == null) {
+            val user = if (existing == null) {
                 val salt = SessionDefaults.DEFAULT_SALT
                 val hash = PasswordHasher.hash(SessionDefaults.DEFAULT_PASSWORD, salt)
                 val toInsert = AuthUserEntity(
@@ -65,13 +68,51 @@ class AuthViewModel(private val userDao: UserDao) : ViewModel() {
                     jwtTtlHours = null,
                     deletedAt = null
                 )
-                runCatching<Unit> {
-                    userDao.insertUser(toInsert)
+                runCatching<Unit> { userDao.insertUser(toInsert) }
+                runCatching { userDao.findByUsername(SessionDefaults.DEFAULT_USERNAME) }.getOrNull()
+            } else {
+                existing
+            }
+
+            if (user != null) {
+                holdThenAuthenticate(user)
+            } else {
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        isAuthenticated = false,
+                        error = "Auto sign-in failed"
+                    )
                 }
             }
-            login(
-                usernameInput = SessionDefaults.DEFAULT_USERNAME,
-                passwordInput = SessionDefaults.DEFAULT_PASSWORD
+        }
+    }
+
+    /**
+     * Enforces the minimum landing-page display, then marks the session authenticated.
+     * The timer starts once (shared between checkSession and autoLogin) and is not reset
+     * by repeated calls, so the screen always shows for at least 2 seconds total.
+     */
+    private suspend fun holdThenAuthenticate(user: AuthUserEntity) {
+        _state.update { it.copy(isLoading = true, error = null) }
+
+        val startMs = autoLogonHoldStartMs ?: System.currentTimeMillis().also {
+            autoLogonHoldStartMs = it
+        }
+
+        val elapsed = System.currentTimeMillis() - startMs
+        val remaining = (AUTOLOGON_MIN_DISPLAY_MS - elapsed).coerceAtLeast(0L)
+        if (remaining > 0L) {
+            delay(remaining)
+        }
+
+        autoLogonHoldStartMs = null
+        _state.update {
+            it.copy(
+                user = user,
+                isAuthenticated = true,
+                isLoading = false,
+                error = null
             )
         }
     }
@@ -103,6 +144,7 @@ class AuthViewModel(private val userDao: UserDao) : ViewModel() {
     }
 
     fun logout() {
+        autoLogonHoldStartMs = null
         _state.update {
             AuthUiState(user = null, isAuthenticated = false, isLoading = false, error = null)
         }

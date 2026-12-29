@@ -12,3 +12,4 @@ enum class CalendarDrawerRoute(
     TASK_TYPES("Task Types", Icons.Outlined.Label),
     SETTINGS("Settings", Icons.Outlined.Settings)
 }
+
