@@ -18,13 +18,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.codingmama.draftworkspace.calendar.CalendarDayTaskCell
 import com.codingmama.draftworkspace.calendar.CalendarUiEvent
 import com.codingmama.draftworkspace.calendar.CalendarUiState
+import com.codingmama.draftworkspace.calendar.month.CalendarMonthModeScreen
 import com.codingmama.draftworkspace.common.*
+import com.codingmama.draftworkspace.sync.SyncStatus
 import com.codingmama.draftworkspace.tasks.TaskItem
+import com.codingmama.draftworkspace.tasks.TaskStatus
 import com.codingmama.draftworkspace.tasks.TaskTypeOption
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -271,6 +275,29 @@ fun CalendarWeekModeScreen(
                                 .padding(horizontal = 4.dp, vertical = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
+
+                            if (cellTasks.isEmpty()) {
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 24.dp)
+                                        .clickable {
+                                            onEvent(CalendarUiEvent.OpenAddTaskSheet(day, hour))
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = "Add task",
+                                        tint = PlaceholderInkColor.copy(alpha = 0.45f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+
+                                }
+                            }
+
+
                             cellTasks.forEach { task ->
                                 val overlapStart = maxOf(task.fromTimestampMs, dayStartMs)
                                 val overlapEnd = minOf(task.toTimestampMs, dayEndMs)
@@ -284,10 +311,12 @@ fun CalendarWeekModeScreen(
                                         it.key.equals(lookupKey, ignoreCase = true)
                                     }?.value
 
+
                                 CalendarDayTaskCell(
                                     task = task,
                                     taskType = matchedTaskType,
                                     overlapMinutes = overlapMinutes,
+                                    uiState = uiState,
                                     onClick = {
                                         onEvent(CalendarUiEvent.OpenEditTaskSheet(task.id))
                                     },
@@ -297,30 +326,32 @@ fun CalendarWeekModeScreen(
                                 )
                             }
 
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = if (cellTasks.isEmpty()) 32.dp else 24.dp)
-                                    .clickable {
-                                        onEvent(CalendarUiEvent.OpenAddTaskSheet(day, hour))
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = "Add task",
-                                    tint = PlaceholderInkColor.copy(alpha = 0.45f),
-                                    modifier = Modifier.size(if (cellTasks.isEmpty()) 18.dp else 14.dp)
-                                )
-                                /*
-                                Text(
-                                    text = if (cellTasks.isEmpty()) "+" else "+ Add",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = PlaceholderInkColor
-                                )
 
-                                */
+                            if (cellTasks.isNotEmpty()) {
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 20.dp)
+                                        .clickable {
+                                            onEvent(CalendarUiEvent.OpenAddTaskSheet(day, hour))
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = "Add task",
+                                        tint = PlaceholderInkColor.copy(alpha = 0.45f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+
+                                }
                             }
+
+
+
+
+
                         }
                     }
                 }
@@ -328,3 +359,70 @@ fun CalendarWeekModeScreen(
         }
     }
 }
+
+
+
+
+
+@Preview(showBackground = true, widthDp = 412, heightDp = 915)
+@Composable
+private fun CalendarWeekModeScreenPreview() {
+    val zoneId = ZoneId.of("Asia/Hong_Kong")
+    val selectedDate = LocalDate.of(2026, 12, 29)
+
+    val taskTypes = listOf(
+        TaskTypeOption(
+            id = "work",
+            name = "Work",
+            colorHex = "#4A2815" // adjust field names to match your TaskTypeOption
+        ),
+        TaskTypeOption(
+            id = "dev",
+            name = "Dev",
+            colorHex = "#6D4C41"
+        )
+    )
+
+    val sampleTasks = listOf(
+        TaskItem(
+            id = "t1",
+            taskDetails = "Morning Standup & Coffee",
+            taskTypeId = "work",
+            fromTimestampMs = LocalDate.of(2026, 12, 28)
+                .atTime(9, 0).atZone(zoneId).toInstant().toEpochMilli(),
+            toTimestampMs = LocalDate.of(2026, 12, 28)
+                .atTime(10, 0).atZone(zoneId).toInstant().toEpochMilli(),
+            status = TaskStatus.DONE,
+            difficultyLevel = 3.0,
+            syncStatus = SyncStatus.IDLE
+        ),
+        TaskItem(
+            id = "t2",
+            taskDetails = "Auth Gate Review",
+            taskTypeId = "dev",
+            fromTimestampMs = LocalDate.of(2026, 12, 29)
+                .atTime(14, 0).atZone(zoneId).toInstant().toEpochMilli(),
+            toTimestampMs = LocalDate.of(2026, 12, 29)
+                .atTime(15, 30).atZone(zoneId).toInstant().toEpochMilli(),
+            status = TaskStatus.DONE,
+            difficultyLevel = 3.0,
+            syncStatus = SyncStatus.IDLE
+
+        )
+    )
+
+    val previewState = CalendarUiState(
+        selectedDate = selectedDate,
+        tasks = sampleTasks,
+        taskTypes = taskTypes
+    )
+
+    MaterialTheme {
+        CalendarWeekModeScreen(
+            uiState = previewState,
+            onEvent = {},
+            zoneId = zoneId
+        )
+    }
+}
+

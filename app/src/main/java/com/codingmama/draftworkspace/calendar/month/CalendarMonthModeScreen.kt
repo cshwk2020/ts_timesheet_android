@@ -2,6 +2,7 @@ package com.codingmama.draftworkspace.calendar.month
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -10,6 +11,8 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -217,9 +220,32 @@ fun CalendarMonthModeScreen(
                             // Day header row: date + today cup
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+
+
+                                Box(
+                                    modifier = Modifier
+
+                                        .heightIn(min = 20.dp)
+                                        .clickable {
+                                            onEvent(CalendarUiEvent.OpenAddTaskSheet(day, 9))
+                                        },
+                                    contentAlignment = Alignment.TopStart
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = "Add task",
+                                        tint = PlaceholderInkColor.copy(alpha = 0.45f ),
+                                        modifier = Modifier.padding(2.dp).size(18.dp).align(Alignment.CenterStart)
+
+                                    )
+
+                                }
+
+
+
                                 if (isToday) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -229,7 +255,7 @@ fun CalendarMonthModeScreen(
                                             imageVector = Icons.Outlined.Coffee,
                                             contentDescription = null,
                                             tint = Color(0xFF4A2815),
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(22.dp)
                                         )
                                         Text(
                                             text = day.dayOfMonth.toString(),
@@ -264,6 +290,7 @@ fun CalendarMonthModeScreen(
                                     task = task,
                                     taskType = matchedTaskType,
                                     overlapMinutes = overlapMinutes,
+                                    uiState = uiState,
                                     onClick = {
                                         onEvent(CalendarUiEvent.OpenEditTaskSheet(task.id))
                                     },
@@ -274,7 +301,8 @@ fun CalendarMonthModeScreen(
                             }
 
                             // Add slot affordance for current-month days
-                            if (isCurrentMonth) {
+                            /*
+                            if (isCurrentMonth && !dayTasks.isEmpty()) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -282,7 +310,7 @@ fun CalendarMonthModeScreen(
                                         .clickable {
                                             onEvent(CalendarUiEvent.OpenAddTaskSheet(day, 9))
                                         },
-                                    contentAlignment = Alignment.TopEnd
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Add,
@@ -290,15 +318,11 @@ fun CalendarMonthModeScreen(
                                         tint = PlaceholderInkColor.copy(alpha = 0.45f),
                                         modifier = Modifier.size(14.dp)
                                     )
-                                    /*
-                                    Text(
-                                        text = if (dayTasks.isEmpty()) "+" else "+ Add",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = PlaceholderInkColor
-                                    )
-                                    */
+
                                 }
                             }
+                            */
+
                         }
                     }
                 }

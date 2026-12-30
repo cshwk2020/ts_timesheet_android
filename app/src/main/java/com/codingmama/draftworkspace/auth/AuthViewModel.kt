@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Minimum time the auto-login screen stays visible before authentication completes. */
-public const val AUTOLOGON_MIN_DISPLAY_MS = 2_000L
+public const val AUTOLOGON_MIN_DISPLAY_MS = 1_000L
 
 class AuthViewModel(private val userDao: UserDao) : ViewModel() {
     private val _state = MutableStateFlow(AuthUiState())

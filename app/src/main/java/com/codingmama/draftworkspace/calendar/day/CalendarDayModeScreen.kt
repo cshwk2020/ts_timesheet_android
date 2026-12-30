@@ -147,6 +147,7 @@ fun CalendarDayModeScreen(
                             task = task,
                             taskType = matchedTaskType,
                             overlapMinutes = overlapMinutes,
+                            uiState = uiState,
                             onClick = {
                                 onEvent(CalendarUiEvent.OpenEditTaskSheet(task.id))
                             },
