@@ -66,6 +66,7 @@ dependencies {
     implementation(libs.androidx.compose.runtime)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
+    implementation(libs.androidx.compose.ui.text)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation("androidx.compose.material:material-icons-extended")
 
@@ -74,6 +75,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:$lifecycleVersion")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:$lifecycleVersion")
     implementation(libs.androidx.ui)
+    implementation(libs.androidx.ui.tooling.preview)
+    implementation(libs.places)
 
     // Coroutines & SAF Storage
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
@@ -82,6 +85,7 @@ dependencies {
     // Room Database + KSP
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
+    debugImplementation(libs.androidx.ui.tooling)
     ksp("androidx.room:room-compiler:$roomVersion")
 
     // Audio Playback & MP4 Video Export (Media3 + Transformer)
