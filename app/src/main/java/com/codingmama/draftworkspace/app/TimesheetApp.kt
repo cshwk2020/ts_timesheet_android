@@ -18,6 +18,7 @@ import com.codingmama.draftworkspace.calendar.*
 import com.codingmama.draftworkspace.calendar.year.RoomStatsRepository
 import com.codingmama.draftworkspace.calendar.year.StatsViewModel
 import com.codingmama.draftworkspace.db.*
+import com.codingmama.draftworkspace.settings.SettingsScreen
 import com.codingmama.draftworkspace.tasks.*
 
 @Composable
@@ -62,7 +63,7 @@ fun TimesheetApp(
         userId = effectiveUserId,
         sessionEpoch = effectiveSessionEpoch,
         activeScreen = activeScreen,
-        isOverlayOpen = activeScreen == AppScreen.TASK_TYPES || activeScreen == AppScreen.SETTINGS,
+        isOverlayOpen = activeScreen == AppScreen.TASK_TYPES /*|| activeScreen == AppScreen.SETTINGS*/,
         bannerErrors = bannerErrors
     )
 
@@ -208,9 +209,16 @@ fun TimesheetApp(
                     )
                 }
 
+
                 AppScreen.SETTINGS -> {
                     BackHandler { onAppEvent(AppUiEvent.DismissOverlay) }
+                    SettingsScreen(
+                        appVersion = com.codingmama.draftworkspace.BuildConfig.VERSION_NAME,
+                        onBack = { onAppEvent(AppUiEvent.DismissOverlay) },
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
+
 
                 AppScreen.CALENDAR, AppScreen.AUTH_LOGON -> Unit
             }

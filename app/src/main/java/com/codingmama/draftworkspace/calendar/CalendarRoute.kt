@@ -141,6 +141,7 @@ private fun previewRouteYearStats(): YearStatsUiState =
         )
     )
 
+
 @Preview(name = "Route — Day", showBackground = true, widthDp = 390, heightDp = 844)
 @Composable
 private fun CalendarRouteDayPreview() {

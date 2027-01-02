@@ -12,6 +12,8 @@ android {
         }
     }
 
+
+
     defaultConfig {
         applicationId = "com.codingmama.draftworkspace"
         minSdk = 26
@@ -41,6 +43,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {
